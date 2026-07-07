@@ -12,5 +12,6 @@ services:
     volumes:
       - ./:/app
     command: ["python", "-m", "bot.main"]
+    restart: always
     # For testing:
     # command: ["python", "-m", "pytest", "-v", "--asyncio-mode=auto"]
