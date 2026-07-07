@@ -79,6 +79,23 @@ when i press button on last question's answer Sedona method helper botAPP
 The application did not respond
 Only you can see this • Dismiss message i get this interaction failed
 
+---
+
+## Entry: 2026-07-08 (Remove final message and delete bot messages)
+we dont want any final message please Sedona method helper botAPP
+ — 
+8:35 AM
+Thank you for sharing about it's so difficult to do this..
+
+🙏 Beautiful. You are surrendering it to God right now.
+
+Let it go. Release it fully into His loving hands.
+
+May you feel the peace and freedom that comes from complete surrender.
+
+You are held. You are loved. It is done.  we dont need this , just cleanup all messages by the bot
+
+
 
 
 

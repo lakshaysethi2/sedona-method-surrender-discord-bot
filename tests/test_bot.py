@@ -63,11 +63,12 @@ class TestSurrenderViewLogic:
         interaction.response.edit_message.assert_awaited()
 
     @pytest.mark.asyncio
-    async def test_full_flow_completes_and_sends_final(self):
+    async def test_full_flow_completes_and_deletes_message(self):
         view = SurrenderView(user_id=42, topic="my job", step=1)
         interaction = AsyncMock(spec=discord.Interaction)
         interaction.user.id = 42
         interaction.response = AsyncMock()
+        interaction.message = AsyncMock(spec=discord.Message)
 
         # Simulate full journey
         await view.handle_button(interaction, "yes")  # q1
@@ -77,13 +78,10 @@ class TestSurrenderViewLogic:
         assert len(view.answers) == 3
         assert view.completed is True
 
-        # Final message should be generated
-        final_msg = generate_final_message(view.answers, "my job")
-        assert "right now" in final_msg.lower()
-        assert interaction.response.edit_message.await_count == 3
-        _, last_kwargs = interaction.response.edit_message.call_args
-        assert last_kwargs["view"] is None
-        assert last_kwargs["content"] == final_msg
+        # Should have deferred and deleted the message on the final step
+        interaction.response.defer.assert_awaited_once()
+        interaction.message.delete.assert_awaited_once()
+
 
 
 
