@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+
+# Python cache / build
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+
+# Virtual envs
+.venv/
+venv/
+env/
+ENV/
+
+# IDE
+.idea/
+.vscode/
+
+# Test coverage (keep tests/)
+.coverage
+htmlcov/
+
+# Docker compose overrides
+docker-compose.override.yml
+
+# Env (user provides separately)
+.env
+.env.*
+
+# Logs
+*.log
+
+# Runtime data
+sessions/
+*.db
+
+# Ignore unnecessary docs (optional, but can keep for container)
+# README.md
+# But actually we keep them for reference inside container:
+# Keep all documentation files
