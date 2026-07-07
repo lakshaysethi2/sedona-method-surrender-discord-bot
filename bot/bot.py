@@ -84,8 +84,9 @@ class SurrenderView(discord.ui.View):
                 del active_sessions[self.user_id]
 
             # Acknowledge the interaction and delete the message containing the buttons
-            await interaction.response.defer()
             await interaction.message.delete()
+            await interaction.response.delete()
+            
             return
 
         # Continue to next question

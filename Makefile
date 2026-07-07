@@ -4,7 +4,7 @@ up:
 	docker compose up -d
 
 down:
-	docker compose down
+	docker compose down -t1
 
 logs:
 	docker compose logs -f
