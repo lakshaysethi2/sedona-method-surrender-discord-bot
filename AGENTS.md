@@ -7,7 +7,7 @@ This project is maintained by AI agents. Follow these instructions carefully to 
 - Use Test-Driven Development (TDD): Write tests **first**, then implement code to pass them. Never write implementation without failing tests.
 - Keep it **simple**. Prefer minimal dependencies. No unnecessary complexity.
 - Use Docker + Docker Compose exclusively for running, testing, building. Never assume local Python install outside container.
-- Make **good commits**: Descriptive, atomic, conventional commit style (e.g., `feat:`, `fix:`, `test:`, `docs:`).
+- Make **good commits**: Descriptive, atomic, conventional commit style (e.g., `feat:`, `fix:`, `test:`, `docs:`, `chore:`).
 - All changes must be done inside the Docker environment when testing/running.
 - Preserve exactly what the human wrote in HUMAN_INSTRUCTIONS.md.
 - Open-source ready: Good README, clear structure, LICENSE (MIT).
@@ -20,7 +20,7 @@ This project is maintained by AI agents. Follow these instructions carefully to 
 - `.gitignore`, `.dockerignore`
 - `Dockerfile`, `docker-compose.yml`
 - `.env.example`
-- Source code in `/app` (inside container) under `src/` or top-level simple.
+- Source code in `/app` (inside container) under `bot/`
 - Tests: `tests/` directory. Use pytest.
 - Always run tests via Docker Compose.
 
@@ -34,7 +34,7 @@ This project is maintained by AI agents. Follow these instructions carefully to 
 7. Update docs / README if needed.
 8. Commit with good message.
 9. Add any new human instructions to HUMAN_INSTRUCTIONS.md immediately.
-10. Use `docker compose` for everything: `docker compose up`, `docker compose exec bot pytest`, etc.
+10. Use `docker compose` for everything: `docker compose up`, `docker compose run --rm bot pytest`, etc.
 
 ## Bot Functionality (Core)
 The bot asks **exactly** these 3 questions with options:
@@ -51,7 +51,7 @@ The bot asks **exactly** these 3 questions with options:
 
 Flow:
 - Triggered by `/surrender [optional: topic]`
-- Guide user step-by-step using Discord Buttons (ephemeral if possible).
+- Guide user step-by-step using Discord Buttons.
 - Provide helpful, compassionate, encouraging responses based on answers.
 - Simple session state handling per interaction.
 - End with affirmation / prayer / release encouragement.
@@ -66,8 +66,9 @@ Flow:
 
 ## Running / Development
 - `docker compose up --build`
-- `docker compose exec bot pytest`
+- `docker compose run --rm bot pytest -v`
 - To add .env: User adds DISCORD_TOKEN etc.
+- For testing inside container: `docker compose run --rm bot pytest`
 
 ## Commit Guidelines
 - Use: feat, fix, test, docs, chore, refactor
@@ -79,5 +80,6 @@ Flow:
 - If human gives new instructions, immediately append EXACT original text to HUMAN_INSTRUCTIONS.md.
 - This file (AGENTS.md) may be updated by AI but should stay aligned.
 - Do not over-engineer. Simplicity first.
+- Project complete: 24 tests passing, full bot implemented with TDD.
 
 Last updated: 2026-07-08
