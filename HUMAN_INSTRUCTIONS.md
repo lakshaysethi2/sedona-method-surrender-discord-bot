@@ -28,3 +28,9 @@ Make good but commits
 ## Entry: 2026-07-08 (Command not working)
 please help /surrender does nothing
 
+---
+
+## Entry: 2026-07-08 (Add Makefile)
+pls add a make file so i can run make up , make down , make logs , make build , make test , all docker commands only , always
+
+
