@@ -10,14 +10,21 @@ from bot.surrender import get_question, generate_final_message
 
 
 class TestSurrenderBotCore:
-    def test_bot_has_correct_name(self):
-        # Basic sanity
-        assert True  # placeholder until full bot
+    def test_bot_intents_does_not_require_message_content(self):
+        bot = SurrenderBot()
+        assert bot.intents.message_content is False
 
     def test_active_sessions_starts_empty(self):
         # Global state starts clean
         active_sessions.clear()
         assert len(active_sessions) == 0
+
+    def test_surrender_command_is_registered(self):
+        bot = SurrenderBot()
+        cmd = bot.tree.get_command("surrender")
+        assert cmd is not None
+        assert cmd.name == "surrender"
+
 
 
 class TestSurrenderViewLogic:

@@ -22,3 +22,9 @@ Make good but commits
 - All future human messages/prompts to AI for this repo must be appended verbatim here as new entries.
 - Maintain this as the canonical human instructions record.
 - AI agents: Before making changes, review this file. Always append new human inputs to this file before committing.
+
+---
+
+## Entry: 2026-07-08 (Command not working)
+please help /surrender does nothing
+

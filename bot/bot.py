@@ -124,13 +124,15 @@ class SurrenderView(discord.ui.View):
 class SurrenderBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
-        intents.message_content = True  # optional, not strictly needed
+        # Message content intent is a privileged intent and is not needed for slash commands and interaction views.
         super().__init__(command_prefix="!", intents=intents)
         # tree is auto-created by commands.Bot
+        self.tree.add_command(self.surrender)
 
     async def setup_hook(self):
         # Register slash commands
         await self.tree.sync()
+
 
     async def on_ready(self):
         print(f"✅ {self.user} is online and ready!")
@@ -178,14 +180,8 @@ def run_bot():
         return
 
     bot = SurrenderBot()
-
-    # Add the tree sync on startup if needed
-    @bot.event
-    async def on_ready():
-        await bot.tree.sync()
-        print(f"✅ Bot ready: {bot.user}")
-
     bot.run(token)
+
 
 
 if __name__ == "__main__":
