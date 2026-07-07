@@ -73,21 +73,7 @@ class SurrenderView(discord.ui.View):
         self.step += 1
 
         if self.step > get_total_steps():
-            # Completed!
-            self.completed = True
-
-            # Stop the view
-            self.stop()
-
-            # Clean up session
-            if self.user_id in active_sessions:
-                del active_sessions[self.user_id]
-
-            # Acknowledge the interaction and delete the message containing the buttons
-            await interaction.message.delete()
-            await interaction.response.delete()
-            
-            return
+            self.step = 1
 
         # Continue to next question
         self._build_buttons()
