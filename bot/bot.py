@@ -13,7 +13,6 @@ import asyncio
 from bot.surrender import (
     get_question,
     get_total_steps,
-    generate_final_message,
     validate_answers
 )
 
