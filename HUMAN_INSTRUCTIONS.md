@@ -70,5 +70,15 @@ sedona-surrender-bot  | discord.app_commands.errors.CommandSignatureMismatch: Th
 The application did not respond
 Only you can see this • Dismiss message pls fix
 
+---
+
+## Entry: 2026-07-08 (Last question button interaction failed)
+when i press button on last question's answer Sedona method helper botAPP
+ — 
+8:21 AM
+The application did not respond
+Only you can see this • Dismiss message i get this interaction failed
+
+
 
 

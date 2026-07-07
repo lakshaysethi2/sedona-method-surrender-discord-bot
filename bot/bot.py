@@ -85,11 +85,11 @@ class SurrenderView(discord.ui.View):
             # Clean up session
             if self.user_id in active_sessions:
                 del active_sessions[self.user_id]
-
             await interaction.response.edit_message(
                 content=final_msg,
-                view=self
+                view=None
             )
+
             return
 
         # Continue to next question

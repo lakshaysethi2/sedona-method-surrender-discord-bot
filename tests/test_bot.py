@@ -80,6 +80,12 @@ class TestSurrenderViewLogic:
         # Final message should be generated
         final_msg = generate_final_message(view.answers, "my job")
         assert "right now" in final_msg.lower()
+        assert interaction.response.edit_message.await_count == 3
+        _, last_kwargs = interaction.response.edit_message.call_args
+        assert last_kwargs["view"] is None
+        assert last_kwargs["content"] == final_msg
+
+
 
 
 class TestSurrenderBotIntegration:
