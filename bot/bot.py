@@ -121,54 +121,55 @@ class SurrenderView(discord.ui.View):
             del active_sessions[self.user_id]
 
 
+@app_commands.command(name="surrender", description="Begin the Surrender to God process using the Sedona Method")
+@app_commands.describe(topic="Optional: What would you like to surrender? (e.g. anxiety, worry, situation)")
+async def surrender(interaction: discord.Interaction, topic: Optional[str] = None):
+    user_id = interaction.user.id
+
+    # If existing session, restart it
+    if user_id in active_sessions:
+        del active_sessions[user_id]
+
+    # Start new session
+    session = {
+        "step": 1,
+        "answers": [],
+        "topic": topic,
+    }
+    active_sessions[user_id] = session
+
+    # Create interactive view
+    view = SurrenderView(user_id=user_id, topic=topic, step=1)
+
+    # Store reference to prevent garbage collection (good practice)
+    session["view"] = view
+
+    first_q = get_question(1)
+    content = (
+        f"**Surrender to God**{f' about **{topic}**' if topic else ''}\n\n"
+        f"Step 1 of 3\n\n"
+        f"**{first_q['text']}**"
+    )
+
+    await interaction.response.send_message(content, view=view, ephemeral=False)
+
+
 class SurrenderBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
         # Message content intent is a privileged intent and is not needed for slash commands and interaction views.
         super().__init__(command_prefix="!", intents=intents)
         # tree is auto-created by commands.Bot
-        self.tree.add_command(self.surrender)
+        self.tree.add_command(surrender)
 
     async def setup_hook(self):
         # Register slash commands
         await self.tree.sync()
 
-
     async def on_ready(self):
         print(f"✅ {self.user} is online and ready!")
         print(f"   Invite URL: https://discord.com/api/oauth2/authorize?client_id={self.user.id}&permissions=2048&scope=bot%20applications.commands")
 
-    @app_commands.command(name="surrender", description="Begin the Surrender to God process using the Sedona Method")
-    @app_commands.describe(topic="Optional: What would you like to surrender? (e.g. anxiety, worry, situation)")
-    async def surrender(self, interaction: discord.Interaction, topic: Optional[str] = None):
-        user_id = interaction.user.id
-
-        # If existing session, restart it
-        if user_id in active_sessions:
-            del active_sessions[user_id]
-
-        # Start new session
-        session = {
-            "step": 1,
-            "answers": [],
-            "topic": topic,
-        }
-        active_sessions[user_id] = session
-
-        # Create interactive view
-        view = SurrenderView(user_id=user_id, topic=topic, step=1)
-
-        # Store reference to prevent garbage collection (good practice)
-        session["view"] = view
-
-        first_q = get_question(1)
-        content = (
-            f"**Surrender to God**{f' about **{topic}**' if topic else ''}\n\n"
-            f"Step 1 of 3\n\n"
-            f"**{first_q['text']}**"
-        )
-
-        await interaction.response.send_message(content, view=view, ephemeral=False)
 
 
 def run_bot():

@@ -24,6 +24,9 @@ class TestSurrenderBotCore:
         cmd = bot.tree.get_command("surrender")
         assert cmd is not None
         assert cmd.name == "surrender"
+        assert len(cmd.parameters) == 1
+        assert cmd.parameters[0].name == "topic"
+
 
 
 
