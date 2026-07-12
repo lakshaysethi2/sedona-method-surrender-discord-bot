@@ -57,11 +57,15 @@ def _save_state(state: Dict):
         )
         sessions.pop(oldest_user_id, None)
 
-    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    tmp_file = STATE_FILE.with_suffix(".tmp")
-    with tmp_file.open("w", encoding="utf-8") as f:
-        json.dump(state, f, separators=(",", ":"))
-    tmp_file.replace(STATE_FILE)
+    try:
+        STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp_file = STATE_FILE.with_suffix(".tmp")
+        with tmp_file.open("w", encoding="utf-8") as f:
+            json.dump(state, f, separators=(",", ":"))
+        tmp_file.replace(STATE_FILE)
+    except OSError:
+        # Persistence is best-effort; never let cleanup metadata break the bot flow.
+        pass
 
 
 def remember_message(user_id: int, message: discord.Message):
@@ -165,13 +169,15 @@ async def cleanup_persisted_sessions_on_start(client: discord.Client):
             elapsed = now - float(meta.get("updated_at", 0))
             remaining = AUTO_DELETE_DELAY - elapsed
         except (KeyError, ValueError, TypeError):
-            forget_message(int(user_id))
+            state["sessions"].pop(user_id, None)
+            _save_state(state)
             continue
 
+        user_id_int = int(user_id)
         if remaining <= 0:
-            await delete_persisted_message(client, int(user_id))
+            await delete_persisted_message(client, user_id_int)
         else:
-            asyncio.create_task(_delete_persisted_after(client, int(user_id), remaining, message_id))
+            asyncio.create_task(_delete_persisted_after(client, user_id_int, remaining, message_id))
 
 
 class SurrenderView(discord.ui.View):
@@ -226,13 +232,8 @@ class SurrenderView(discord.ui.View):
         self.step += 1
 
         if self.step > get_total_steps():
-            self.completed = True
-            session = active_sessions.pop(self.user_id, None)
-            if session and session.get("cleanup_task"):
-                session["cleanup_task"].cancel()
-            await interaction.response.defer()
-            await delete_session_message(interaction.client, self.user_id, interaction.message)
-            return
+            # Endless loop: after answering "When?", return to question 1.
+            self.step = 1
 
         # Continue to next question
         self._build_buttons()
