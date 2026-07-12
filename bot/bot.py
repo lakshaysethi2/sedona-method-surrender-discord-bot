@@ -92,7 +92,7 @@ class SurrenderView(discord.ui.View):
         total = get_total_steps()
         topic_str = f"  **{self.topic}**" if self.topic and self.topic.strip() else ""
 
-        header = f"** . {topic_str}\n\n"
+        header = f"** . {topic_str} **\n\n"
         # progress = f"Step {step} of {total}\n\n"
         progress = "" #  boss said do not show step 
         q_text = f"**{question['text']}**"
