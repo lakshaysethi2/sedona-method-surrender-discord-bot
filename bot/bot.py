@@ -418,11 +418,10 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
         # normal channel messages. Fall back so /sedona still works; in-memory
         # self-destruct should work, but cleanup after a full container down/up needs
         # normal bot channel access to delete by channel/message id.
-        logger.warning(
+        logger.info(
             "Channel send forbidden; falling back to interaction followup user_id=%s channel_id=%s",
             user_id,
             getattr(interaction.channel, "id", None),
-            exc_info=True,
         )
         message = await interaction.followup.send(content, view=view, wait=True)
         logger.info(
@@ -462,10 +461,12 @@ class SurrenderBot(commands.Bot):
 
 def run_bot():
     """Entry point to run the bot."""
+    log_level = os.getenv("LOG_LEVEL", "WARNING").upper()
     logging.basicConfig(
-        level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        level=log_level,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
+    logging.getLogger("discord").setLevel(os.getenv("DISCORD_LOG_LEVEL", "WARNING").upper())
     token = os.getenv("DISCORD_TOKEN")
     if not token:
         print("❌ ERROR: DISCORD_TOKEN not found in environment!")
@@ -473,7 +474,7 @@ def run_bot():
         return
 
     bot = SurrenderBot()
-    bot.run(token)
+    bot.run(token, log_handler=None)
 
 
 if __name__ == "__main__":
