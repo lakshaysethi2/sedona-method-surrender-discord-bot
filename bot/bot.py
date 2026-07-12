@@ -6,6 +6,7 @@ TDD-first implementation.
 import os
 import json
 import time
+import logging
 import discord
 from discord.ext import commands
 from discord import app_commands
@@ -23,6 +24,7 @@ from bot.surrender import (
 AUTO_DELETE_DELAY = 60.0
 STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "sessions/sedona_state.json"))
 MAX_STATE_BYTES = 100 * 1024
+logger = logging.getLogger(__name__)
 
 # Simple in-memory session store (per user)
 # { user_id: {"step": int, "answers": list, "topic": str, "view": SurrenderView, "message": Message, "message_id": int, "cleanup_task": Task} }
@@ -34,7 +36,13 @@ def _load_state() -> Dict:
     try:
         with STATE_FILE.open("r", encoding="utf-8") as f:
             state = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except FileNotFoundError:
+        state = {}
+    except json.JSONDecodeError:
+        logger.warning("State file is invalid JSON; starting with empty state", exc_info=True)
+        state = {}
+    except OSError:
+        logger.warning("Could not read state file %s", STATE_FILE, exc_info=True)
         state = {}
     if not isinstance(state, dict):
         state = {}
@@ -63,9 +71,10 @@ def _save_state(state: Dict):
         with tmp_file.open("w", encoding="utf-8") as f:
             json.dump(state, f, separators=(",", ":"))
         tmp_file.replace(STATE_FILE)
+        logger.debug("Saved cleanup state: sessions=%s file=%s", len(sessions), STATE_FILE)
     except OSError:
         # Persistence is best-effort; never let cleanup metadata break the bot flow.
-        pass
+        logger.warning("Could not save cleanup state to %s", STATE_FILE, exc_info=True)
 
 
 def remember_message(user_id: int, message: discord.Message):
@@ -77,45 +86,96 @@ def remember_message(user_id: int, message: discord.Message):
         "updated_at": time.time(),
     }
     _save_state(state)
+    logger.info(
+        "Remembered cleanup target user_id=%s channel_id=%s message_id=%s",
+        user_id,
+        message.channel.id,
+        message.id,
+    )
 
 
 def forget_message(user_id: int):
     state = _load_state()
     if state["sessions"].pop(str(user_id), None) is not None:
         _save_state(state)
+        logger.info("Forgot cleanup target user_id=%s", user_id)
 
 
-async def safe_delete_message(message: Optional[discord.Message]):
+async def safe_delete_message(message: Optional[discord.Message], reason: str = "unknown") -> bool:
     """Safely delete a message without raising exceptions if already deleted."""
-    if message:
-        try:
-            await message.delete()
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            pass
+    if not message:
+        logger.info("Delete skipped: no message reason=%s", reason)
+        return False
+
+    message_id = getattr(message, "id", None)
+    channel = getattr(message, "channel", None)
+    channel_id = getattr(channel, "id", None)
+    try:
+        await message.delete()
+        logger.info("Deleted message reason=%s channel_id=%s message_id=%s", reason, channel_id, message_id)
+        return True
+    except discord.NotFound:
+        logger.info("Delete skipped: message not found reason=%s channel_id=%s message_id=%s", reason, channel_id, message_id)
+        return True
+    except discord.Forbidden:
+        logger.warning("Delete failed: forbidden reason=%s channel_id=%s message_id=%s", reason, channel_id, message_id)
+    except discord.HTTPException as exc:
+        logger.warning(
+            "Delete failed: http reason=%s channel_id=%s message_id=%s status=%s code=%s text=%s",
+            reason,
+            channel_id,
+            message_id,
+            getattr(exc, "status", None),
+            getattr(exc, "code", None),
+            getattr(exc, "text", None),
+        )
+    return False
 
 
-async def delete_persisted_message(client: discord.Client, user_id: int):
+async def delete_persisted_message(client: discord.Client, user_id: int) -> bool:
     """Delete the user's last remembered bot message by channel/message id."""
     state = _load_state()
     meta = state["sessions"].get(str(user_id))
     if not meta:
-        return
+        logger.info("No persisted cleanup target user_id=%s", user_id)
+        return False
 
+    should_forget = False
+    logger.info("Deleting persisted cleanup target user_id=%s meta=%s", user_id, meta)
     try:
         channel_id = int(meta["channel_id"])
         message_id = int(meta["message_id"])
         channel = client.get_channel(channel_id) or await client.fetch_channel(channel_id)
-        message = await channel.fetch_message(message_id)
-        await safe_delete_message(message)
-    except (KeyError, ValueError, discord.NotFound, discord.Forbidden, discord.HTTPException):
-        pass
-    finally:
+        logger.info("Fetched cleanup channel user_id=%s channel_id=%s", user_id, channel_id)
+        if hasattr(channel, "get_partial_message"):
+            # Avoid fetch_message here; fetching can require Read Message History.
+            message = channel.get_partial_message(message_id)
+            logger.info("Using partial cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
+        else:
+            message = await channel.fetch_message(message_id)
+            logger.info("Fetched cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
+        should_forget = await safe_delete_message(message, reason="persisted_cleanup")
+    except (KeyError, ValueError, TypeError):
+        logger.warning("Bad persisted cleanup metadata user_id=%s meta=%s", user_id, meta, exc_info=True)
+        should_forget = True
+    except discord.NotFound:
+        logger.info("Persisted cleanup target not found user_id=%s channel_id=%s message_id=%s", user_id, meta.get("channel_id"), meta.get("message_id"))
+        should_forget = True
+    except discord.Forbidden:
+        logger.warning("Persisted cleanup forbidden user_id=%s meta=%s", user_id, meta, exc_info=True)
+    except discord.HTTPException:
+        logger.warning("Persisted cleanup HTTP error user_id=%s meta=%s", user_id, meta, exc_info=True)
+
+    if should_forget:
         forget_message(user_id)
+    else:
+        logger.warning("Keeping persisted cleanup target for retry user_id=%s meta=%s", user_id, meta)
+    return should_forget
 
 
 async def delete_session_message(client: discord.Client, user_id: int, message: Optional[discord.Message] = None):
     """Delete a session message from memory and persisted metadata."""
-    await safe_delete_message(message)
+    await safe_delete_message(message, reason="session_cleanup")
     await delete_persisted_message(client, user_id)
 
 
@@ -123,36 +183,54 @@ def reset_cleanup_task(user_id: int, message: discord.Message):
     """Cancels any existing self-destruct timer and schedules a new one."""
     session = active_sessions.get(user_id)
     if not session:
+        logger.warning("Cleanup timer not scheduled: no active session user_id=%s message_id=%s", user_id, getattr(message, "id", None))
         return
 
     # Cancel existing task if running
     old_task = session.get("cleanup_task")
     if old_task and not old_task.done():
         old_task.cancel()
+        logger.info("Cancelled previous cleanup timer user_id=%s", user_id)
 
     remember_message(user_id, message)
     message_id = int(message.id)
     session["message_id"] = message_id
 
+    logger.info("Scheduled cleanup timer user_id=%s message_id=%s delay=%s", user_id, message_id, AUTO_DELETE_DELAY)
+
     async def _cleanup():
         try:
+            logger.info("Cleanup timer sleeping user_id=%s message_id=%s delay=%s", user_id, message_id, AUTO_DELETE_DELAY)
             await asyncio.sleep(AUTO_DELETE_DELAY)
+            logger.info("Cleanup timer fired user_id=%s message_id=%s", user_id, message_id)
             # Avoid an old timer deleting/popping a newer session for the same user.
             current_session = active_sessions.get(user_id)
             if current_session and current_session.get("message_id") != message_id:
+                logger.info(
+                    "Cleanup timer skipped stale message user_id=%s timer_message_id=%s current_message_id=%s",
+                    user_id,
+                    message_id,
+                    current_session.get("message_id"),
+                )
                 return
-            await safe_delete_message(message)
-            if active_sessions.get(user_id, {}).get("message_id") == message_id:
-                active_sessions.pop(user_id, None)
-            forget_message(user_id)
+            deleted = await safe_delete_message(message, reason="timer")
+            if deleted:
+                if active_sessions.get(user_id, {}).get("message_id") == message_id:
+                    active_sessions.pop(user_id, None)
+                forget_message(user_id)
+            else:
+                logger.warning("Timer cleanup did not delete message; keeping session for retry user_id=%s message_id=%s", user_id, message_id)
         except asyncio.CancelledError:
+            logger.info("Cleanup timer cancelled user_id=%s message_id=%s", user_id, message_id)
             raise
 
     session["cleanup_task"] = asyncio.create_task(_cleanup())
 
 
 async def _delete_persisted_after(client: discord.Client, user_id: int, delay: float, message_id: int):
+    logger.info("Scheduled persisted cleanup user_id=%s message_id=%s delay=%s", user_id, message_id, delay)
     await asyncio.sleep(delay)
+    logger.info("Persisted cleanup timer fired user_id=%s message_id=%s", user_id, message_id)
     state = _load_state()
     meta = state["sessions"].get(str(user_id))
     if meta and int(meta.get("message_id", 0)) == message_id:
@@ -163,6 +241,7 @@ async def cleanup_persisted_sessions_on_start(client: discord.Client):
     """Resume self-destruct cleanup for messages remembered before a restart."""
     now = time.time()
     state = _load_state()
+    logger.info("Startup cleanup check sessions=%s", len(state["sessions"]))
     for user_id, meta in list(state["sessions"].items()):
         try:
             message_id = int(meta["message_id"])
@@ -174,6 +253,13 @@ async def cleanup_persisted_sessions_on_start(client: discord.Client):
             continue
 
         user_id_int = int(user_id)
+        logger.info(
+            "Startup cleanup target user_id=%s message_id=%s elapsed=%.2f remaining=%.2f",
+            user_id_int,
+            message_id,
+            elapsed,
+            remaining,
+        )
         if remaining <= 0:
             await delete_persisted_message(client, user_id_int)
         else:
@@ -225,6 +311,8 @@ class SurrenderView(discord.ui.View):
             )
             return
 
+        logger.info("Button pressed user_id=%s step=%s value=%s", self.user_id, self.step, value)
+
         # Record answer
         self.answers.append(value)
 
@@ -265,14 +353,16 @@ class SurrenderView(discord.ui.View):
 @app_commands.describe(topic="Optional: What would you like to surrender? (e.g. anxiety, worry, situation)")
 async def surrender(interaction: discord.Interaction, topic: Optional[str] = None):
     user_id = interaction.user.id
+    logger.info("/sedona received user_id=%s interaction_id=%s", user_id, getattr(interaction, "id", None))
 
     # Delete previous session and message if they exist
     old_session = active_sessions.pop(user_id, None)
     if old_session:
+        logger.info("Found in-memory old session user_id=%s keys=%s", user_id, list(old_session.keys()))
         if "cleanup_task" in old_session:
             old_session["cleanup_task"].cancel()
         if "message" in old_session:
-            await safe_delete_message(old_session["message"])
+            await safe_delete_message(old_session["message"], reason="new_sedona_in_memory_old")
     await delete_persisted_message(interaction.client, user_id)
 
     # Start new session
@@ -297,9 +387,16 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     )
 
     await interaction.response.send_message(content, view=view, ephemeral=False)
+    logger.info("/sedona response sent user_id=%s", user_id)
     
     # Retrieve the sent message to manage deletion
     message = await interaction.original_response()
+    logger.info(
+        "/sedona original response user_id=%s channel_id=%s message_id=%s",
+        user_id,
+        message.channel.id,
+        message.id,
+    )
     session["message"] = message
     
     # Start the self-destruct timer
@@ -322,6 +419,7 @@ class SurrenderBot(commands.Bot):
     async def on_ready(self):
         if not self._startup_cleanup_done:
             self._startup_cleanup_done = True
+            logger.info("Scheduling startup cleanup check")
             asyncio.create_task(cleanup_persisted_sessions_on_start(self))
         print(f"✅ {self.user} is online and ready!")
         print(f"   Invite URL: https://discord.com/api/oauth2/authorize?client_id={self.user.id}&permissions=2048&scope=bot%20applications.commands")
@@ -330,6 +428,10 @@ class SurrenderBot(commands.Bot):
 
 def run_bot():
     """Entry point to run the bot."""
+    logging.basicConfig(
+        level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
     token = os.getenv("DISCORD_TOKEN")
     if not token:
         print("❌ ERROR: DISCORD_TOKEN not found in environment!")
