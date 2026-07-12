@@ -22,7 +22,7 @@ from bot.surrender import (
 
 # Configuration: Self-destruct delay in seconds (e.g., 60 seconds)
 AUTO_DELETE_DELAY = 15.0
-STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "/tmp/sedona/sedona_state.json"))
+STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "/home/botuser/.local/share/sedona/sedona_state.json"))
 MAX_STATE_BYTES = 100 * 1024
 logger = logging.getLogger(__name__)
 
