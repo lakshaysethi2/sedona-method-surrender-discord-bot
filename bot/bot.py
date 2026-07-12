@@ -90,9 +90,9 @@ class SurrenderView(discord.ui.View):
         """Build the message text for current step."""
         step = self.step
         total = get_total_steps()
-        topic_str = f" about **{self.topic}**" if self.topic and self.topic.strip() else ""
+        topic_str = f"  **{self.topic}**" if self.topic and self.topic.strip() else ""
 
-        header = f"**Surrender to God**{topic_str}\n\n"
+        header = f"** . {topic_str}\n\n"
         progress = f"Step {step} of {total}\n\n"
         q_text = f"**{question['text']}**"
 
@@ -129,7 +129,7 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
 
     first_q = get_question(1)
     content = (
-        f"**Surrender to God**{f' about **{topic}**' if topic else ''}\n\n"
+        f"** . **{f'  **{topic}**' if topic else ''}\n\n"
         f"Step 1 of 3\n\n"
         f"**{first_q['text']}**"
     )
