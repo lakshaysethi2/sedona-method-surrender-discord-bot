@@ -16,16 +16,47 @@ from bot.surrender import (
     validate_answers
 )
 
+# Configuration: Self-destruct delay in seconds (e.g., 60 seconds)
+AUTO_DELETE_DELAY = 60.0
+
 # Simple in-memory session store (per user)
-# { user_id: {"step": int, "answers": list, "topic": str, "view": SurrenderView } }
+# { user_id: {"step": int, "answers": list, "topic": str, "view": SurrenderView, "message": Message, "cleanup_task": Task} }
 active_sessions: Dict[int, Dict] = {}
+
+
+async def safe_delete_message(message: Optional[discord.Message]):
+    """Safely delete a message without raising exceptions if already deleted."""
+    if message:
+        try:
+            await message.delete()
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            pass
+
+
+def reset_cleanup_task(user_id: int, message: discord.Message):
+    """Cancels any existing self-destruct timer and schedules a new one."""
+    session = active_sessions.get(user_id)
+    if not session:
+        return
+
+    # Cancel existing task if running
+    old_task = session.get("cleanup_task")
+    if old_task and not old_task.done():
+        old_task.cancel()
+
+    async def _cleanup():
+        await asyncio.sleep(AUTO_DELETE_DELAY)
+        await safe_delete_message(message)
+        active_sessions.pop(user_id, None)
+
+    session["cleanup_task"] = asyncio.create_task(_cleanup())
 
 
 class SurrenderView(discord.ui.View):
     """Interactive View for the 3-question surrender process."""
 
     def __init__(self, user_id: int, topic: Optional[str] = None, step: int = 1):
-        super().__init__(timeout=300.0)  # 5 min timeout
+        super().__init__(timeout=AUTO_DELETE_DELAY)  # Align view timeout with auto-delete
         self.user_id = user_id
         self.topic = topic
         self.step = step
@@ -85,24 +116,20 @@ class SurrenderView(discord.ui.View):
                 content=content,
                 view=self
             )
+            # Refresh self-destruct timer on activity
+            reset_cleanup_task(self.user_id, interaction.message)
 
     def _build_question_message(self, question: Dict) -> str:
         """Build the message text for current step."""
-        step = self.step
-        total = get_total_steps()
         topic_str = f"  **{self.topic}**" if self.topic and self.topic.strip() else ""
-
         header = f"** . {topic_str} **\n\n"
-        # progress = f"Step {step} of {total}\n\n"
-        progress = "" #  boss said do not show step 
         q_text = f"**{question['text']}**"
-
-        return header + progress + q_text
+        return header + q_text
 
     async def on_timeout(self):
         """Cleanup on timeout."""
-        if self.user_id in active_sessions:
-            del active_sessions[self.user_id]
+        # Session cleanup is handled by the self-destruct task
+        pass
 
 
 @app_commands.command(name="sedona", description="Begin the Surrender to God process using the Sedona Method")
@@ -110,9 +137,13 @@ class SurrenderView(discord.ui.View):
 async def surrender(interaction: discord.Interaction, topic: Optional[str] = None):
     user_id = interaction.user.id
 
-    # If existing session, restart it
-    if user_id in active_sessions:
-        del active_sessions[user_id]
+    # Delete previous session and message if they exist
+    old_session = active_sessions.pop(user_id, None)
+    if old_session:
+        if "cleanup_task" in old_session:
+            old_session["cleanup_task"].cancel()
+        if "message" in old_session:
+            await safe_delete_message(old_session["message"])
 
     # Start new session
     session = {
@@ -136,6 +167,13 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     )
 
     await interaction.response.send_message(content, view=view, ephemeral=False)
+    
+    # Retrieve the sent message to manage deletion
+    message = await interaction.original_response()
+    session["message"] = message
+    
+    # Start the self-destruct timer
+    reset_cleanup_task(user_id, message)
 
 
 class SurrenderBot(commands.Bot):
@@ -166,7 +204,6 @@ def run_bot():
 
     bot = SurrenderBot()
     bot.run(token)
-
 
 
 if __name__ == "__main__":
