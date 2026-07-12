@@ -298,7 +298,7 @@ class SurrenderView(discord.ui.View):
         for option in question["options"]:
             button = discord.ui.Button(
                 label=option["label"],
-                style=discord.ButtonStyle.primary if option["value"] != "no" else discord.ButtonStyle.secondary,
+                style=discord.ButtonStyle.secondary if option["value"] in ("no", "later") else discord.ButtonStyle.primary,
                 custom_id=f"surrender_{self.step}_{option['value']}"
             )
             # Bind the callback dynamically
