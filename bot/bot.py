@@ -405,13 +405,32 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
         f"**{first_q['text']}**"
     )
 
-    message = await interaction.channel.send(content, view=view)
-    logger.info(
-        "/sedona channel message sent user_id=%s channel_id=%s message_id=%s",
-        user_id,
-        message.channel.id,
-        message.id,
-    )
+    try:
+        message = await interaction.channel.send(content, view=view)
+        logger.info(
+            "/sedona channel message sent user_id=%s channel_id=%s message_id=%s",
+            user_id,
+            message.channel.id,
+            message.id,
+        )
+    except discord.Forbidden:
+        # Some channels allow slash-command responses but do not allow the bot to send
+        # normal channel messages. Fall back so /sedona still works; in-memory
+        # self-destruct should work, but cleanup after a full container down/up needs
+        # normal bot channel access to delete by channel/message id.
+        logger.warning(
+            "Channel send forbidden; falling back to interaction followup user_id=%s channel_id=%s",
+            user_id,
+            getattr(interaction.channel, "id", None),
+            exc_info=True,
+        )
+        message = await interaction.followup.send(content, view=view, wait=True)
+        logger.info(
+            "/sedona followup message sent user_id=%s channel_id=%s message_id=%s",
+            user_id,
+            getattr(message.channel, "id", None),
+            message.id,
+        )
     session["message"] = message
     
     # Start the self-destruct timer
