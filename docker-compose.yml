@@ -4,10 +4,12 @@ services:
     build: .
     init: true
     container_name: sedona-surrender-bot
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     env_file:
       - .env
     environment:
       - PYTHONUNBUFFERED=1
+      - SEDONA_STATE_FILE=/home/botuser/.local/share/sedona/sedona_state.json
     volumes:
       - ./:/app
       - ./sessions:/home/botuser/.local/share/sedona

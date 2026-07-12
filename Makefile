@@ -1,6 +1,16 @@
-.PHONY: up down logs build test
+.PHONY: up down logs build test prepare
 
-up:
+HOST_UID := $(shell id -u)
+HOST_GID := $(shell id -g)
+export HOST_UID
+export HOST_GID
+
+prepare:
+	mkdir -p sessions
+	chmod u+rwx sessions || true
+	test -w sessions || (echo "ERROR: ./sessions is not writable. Run: sudo chown -R $$(id -u):$$(id -g) sessions" && exit 1)
+
+up: prepare
 	docker compose up -d
 
 down:
@@ -9,8 +19,8 @@ down:
 logs:
 	docker compose logs -f
 
-build:
+build: prepare
 	docker compose build
 
-test:
+test: prepare
 	docker compose run --rm bot pytest -v
