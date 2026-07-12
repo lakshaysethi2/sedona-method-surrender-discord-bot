@@ -105,7 +105,7 @@ class SurrenderView(discord.ui.View):
             del active_sessions[self.user_id]
 
 
-@app_commands.command(name="surrender", description="Begin the Surrender to God process using the Sedona Method")
+@app_commands.command(name="sedona", description="Begin the Surrender to God process using the Sedona Method")
 @app_commands.describe(topic="Optional: What would you like to surrender? (e.g. anxiety, worry, situation)")
 async def surrender(interaction: discord.Interaction, topic: Optional[str] = None):
     user_id = interaction.user.id
