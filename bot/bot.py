@@ -343,8 +343,10 @@ class SurrenderView(discord.ui.View):
                 content=content,
                 view=self
             )
-            # Refresh self-destruct timer on activity
-            reset_cleanup_task(self.user_id, interaction.message)
+            # Refresh self-destruct timer on activity. Prefer the originally sent
+            # channel message object so delete() uses the bot-owned message path.
+            session = active_sessions.get(self.user_id, {})
+            reset_cleanup_task(self.user_id, session.get("message", interaction.message))
 
     def _build_question_message(self, question: Dict) -> str:
         """Build the message text for current step."""
@@ -365,15 +367,22 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     user_id = interaction.user.id
     logger.info("/sedona received user_id=%s interaction_id=%s", user_id, getattr(interaction, "id", None))
 
+    await interaction.response.send_message("Starting Sedona…", ephemeral=True, delete_after=5)
+
     # Delete previous session and message if they exist
     old_session = active_sessions.pop(user_id, None)
+    old_deleted = False
     if old_session:
         logger.info("Found in-memory old session user_id=%s keys=%s", user_id, list(old_session.keys()))
         if "cleanup_task" in old_session:
             old_session["cleanup_task"].cancel()
         if "message" in old_session:
-            await safe_delete_message(old_session["message"], reason="new_sedona_in_memory_old")
-    await delete_persisted_message(interaction.client, user_id)
+            old_deleted = await safe_delete_message(old_session["message"], reason="new_sedona_in_memory_old")
+
+    if old_deleted:
+        forget_message(user_id)
+    else:
+        await delete_persisted_message(interaction.client, user_id)
 
     # Start new session
     session = {
@@ -396,13 +405,9 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
         f"**{first_q['text']}**"
     )
 
-    await interaction.response.send_message(content, view=view, ephemeral=False)
-    logger.info("/sedona response sent user_id=%s", user_id)
-    
-    # Retrieve the sent message to manage deletion
-    message = await interaction.original_response()
+    message = await interaction.channel.send(content, view=view)
     logger.info(
-        "/sedona original response user_id=%s channel_id=%s message_id=%s",
+        "/sedona channel message sent user_id=%s channel_id=%s message_id=%s",
         user_id,
         message.channel.id,
         message.id,
