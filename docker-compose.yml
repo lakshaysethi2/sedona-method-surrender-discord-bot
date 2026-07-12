@@ -9,10 +9,9 @@ services:
       - .env
     environment:
       - PYTHONUNBUFFERED=1
-      - SEDONA_STATE_FILE=/home/botuser/.local/share/sedona/sedona_state.json
+      - SEDONA_STATE_FILE=/app/sessions/sedona_state.json
     volumes:
       - ./:/app
-      - ./sessions:/home/botuser/.local/share/sedona
     command: ["python", "-m", "bot.main"]
     restart: always
     # For testing:
