@@ -10,6 +10,7 @@ services:
       - PYTHONUNBUFFERED=1
     volumes:
       - ./:/app
+      - ./sessions:/home/botuser/.local/share/sedona
     command: ["python", "-m", "bot.main"]
     restart: always
     # For testing:

@@ -22,7 +22,7 @@ from bot.surrender import (
 
 # Configuration: Self-destruct delay in seconds (e.g., 60 seconds)
 AUTO_DELETE_DELAY = 15.0
-STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "sessions/sedona_state.json"))
+STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", Path.home() / ".local" / "share" / "sedona" / "sedona_state.json"))
 MAX_STATE_BYTES = 100 * 1024
 logger = logging.getLogger(__name__)
 
@@ -52,7 +52,7 @@ def _load_state() -> Dict:
     return state
 
 
-def _save_state(state: Dict):
+def _save_state(state: Dict) -> bool:
     """Persist state, pruning oldest records to stay below 100kb."""
     sessions = state.setdefault("sessions", {})
     while sessions:
@@ -72,9 +72,11 @@ def _save_state(state: Dict):
             json.dump(state, f, separators=(",", ":"))
         tmp_file.replace(STATE_FILE)
         logger.debug("Saved cleanup state: sessions=%s file=%s", len(sessions), STATE_FILE)
+        return True
     except OSError:
         # Persistence is best-effort; never let cleanup metadata break the bot flow.
         logger.warning("Could not save cleanup state to %s", STATE_FILE, exc_info=True)
+        return False
 
 
 def remember_message(user_id: int, message: discord.Message):
@@ -85,20 +87,27 @@ def remember_message(user_id: int, message: discord.Message):
         "message_id": int(message.id),
         "updated_at": time.time(),
     }
-    _save_state(state)
-    logger.info(
-        "Remembered cleanup target user_id=%s channel_id=%s message_id=%s",
-        user_id,
-        message.channel.id,
-        message.id,
-    )
+    if _save_state(state):
+        logger.info(
+            "Remembered cleanup target user_id=%s channel_id=%s message_id=%s",
+            user_id,
+            message.channel.id,
+            message.id,
+        )
+    else:
+        logger.warning(
+            "Cleanup target is in memory only; persistence failed user_id=%s channel_id=%s message_id=%s",
+            user_id,
+            message.channel.id,
+            message.id,
+        )
 
 
 def forget_message(user_id: int):
     state = _load_state()
     if state["sessions"].pop(str(user_id), None) is not None:
-        _save_state(state)
-        logger.info("Forgot cleanup target user_id=%s", user_id)
+        if _save_state(state):
+            logger.info("Forgot cleanup target user_id=%s", user_id)
 
 
 async def safe_delete_message(message: Optional[discord.Message], reason: str = "unknown") -> bool:
