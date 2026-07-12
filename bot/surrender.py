@@ -28,8 +28,7 @@ QUESTIONS = [
         "text": "When?",
         "options": [
             {"label": "Now", "value": "now"},
-            {"label": "Later", "value": "later"},
-            {"label": "Oh God please help", "value": "help"},
+            {"label": "Later", "value": "later"}
         ]
     },
 ]
