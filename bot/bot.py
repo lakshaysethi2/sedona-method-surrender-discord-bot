@@ -13,41 +13,85 @@ import asyncio
 from bot.surrender import (
     get_question,
     get_total_steps,
-    validate_answers
 )
 
 # Configuration: Self-destruct delay in seconds (e.g., 60 seconds)
 AUTO_DELETE_DELAY = 60.0
+
+# Discord can occasionally return a transient HTTP error when deleting a
+# message. Retrying makes both the idle self-destruct and "delete previous
+# message" behaviour much less flaky.
+DELETE_RETRY_DELAYS = (0.0, 1.0, 3.0, 8.0)
 
 # Simple in-memory session store (per user)
 # { user_id: {"step": int, "answers": list, "topic": str, "view": SurrenderView, "message": Message, "cleanup_task": Task} }
 active_sessions: Dict[int, Dict] = {}
 
 
-async def safe_delete_message(message: Optional[discord.Message]):
-    """Safely delete a message without raising exceptions if already deleted."""
-    if message:
+async def safe_delete_message(message: Optional[discord.Message]) -> bool:
+    """Delete a Discord message with retries.
+
+    Returns True when the message is gone (including already deleted) and False
+    when Discord repeatedly refuses/fails the deletion. This function never
+    raises deletion exceptions to callers.
+    """
+    if message is None:
+        return True
+
+    for attempt, delay in enumerate(DELETE_RETRY_DELAYS):
+        if delay:
+            await asyncio.sleep(delay)
+
         try:
             await message.delete()
-        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-            pass
+            return True
+        except discord.NotFound:
+            # Already deleted is success for cleanup purposes.
+            return True
+        except discord.Forbidden:
+            # Missing permissions will not be fixed by retrying.
+            return False
+        except discord.HTTPException:
+            # Discord/network hiccup. Try again unless this was our last try.
+            if attempt == len(DELETE_RETRY_DELAYS) - 1:
+                return False
+
+    return False
 
 
 def reset_cleanup_task(user_id: int, message: discord.Message):
-    """Cancels any existing self-destruct timer and schedules a new one."""
+    """Cancel any existing self-destruct timer and schedule a new one.
+
+    The cleanup is bound to the *current* session object so an old timer can not
+    accidentally remove a newer session if commands/buttons race each other.
+    """
     session = active_sessions.get(user_id)
     if not session:
         return
 
-    # Cancel existing task if running
     old_task = session.get("cleanup_task")
     if old_task and not old_task.done():
         old_task.cancel()
 
+    session["message"] = message
+    session_ref = session
+
     async def _cleanup():
-        await asyncio.sleep(AUTO_DELETE_DELAY)
-        await safe_delete_message(message)
-        active_sessions.pop(user_id, None)
+        try:
+            await asyncio.sleep(AUTO_DELETE_DELAY)
+            await safe_delete_message(message)
+
+            view = session_ref.get("view")
+            if view:
+                view.stop()
+
+            # Only remove the session if it is still the same session this
+            # timer was created for. This avoids old timers clobbering new runs.
+            if active_sessions.get(user_id) is session_ref:
+                active_sessions.pop(user_id, None)
+        except asyncio.CancelledError:
+            # Normal path when the user clicks a button or starts a new session.
+            return
 
     session["cleanup_task"] = asyncio.create_task(_cleanup())
 
@@ -56,12 +100,15 @@ class SurrenderView(discord.ui.View):
     """Interactive View for the 3-question surrender process."""
 
     def __init__(self, user_id: int, topic: Optional[str] = None, step: int = 1):
-        super().__init__(timeout=AUTO_DELETE_DELAY)  # Align view timeout with auto-delete
+        # Keep the View alive slightly longer than the message cleanup timer so
+        # the explicit cleanup task is responsible for deleting the message.
+        super().__init__(timeout=AUTO_DELETE_DELAY + max(DELETE_RETRY_DELAYS))
         self.user_id = user_id
         self.topic = topic
         self.step = step
         self.answers: List[str] = []
         self.completed = False
+        self._lock = asyncio.Lock()
         self._build_buttons()
 
     def _build_buttons(self):
@@ -75,7 +122,7 @@ class SurrenderView(discord.ui.View):
             button = discord.ui.Button(
                 label=option["label"],
                 style=discord.ButtonStyle.primary if option["value"] != "no" else discord.ButtonStyle.secondary,
-                custom_id=f"surrender_{self.step}_{option['value']}"
+                custom_id=f"surrender_{self.user_id}_{self.step}_{option['value']}"
             )
             # Bind the callback dynamically
             button.callback = self._make_button_callback(option["value"])
@@ -89,7 +136,6 @@ class SurrenderView(discord.ui.View):
 
     async def handle_button(self, interaction: discord.Interaction, value: str):
         """Handle a button press and progress the flow."""
-        # Guard: only original user
         if interaction.user.id != self.user_id:
             await interaction.response.send_message(
                 "This session is private to the person who started it.",
@@ -97,27 +143,56 @@ class SurrenderView(discord.ui.View):
             )
             return
 
-        # Record answer
-        self.answers.append(value)
+        async with self._lock:
+            if self.completed:
+                try:
+                    await interaction.response.defer()
+                except discord.InteractionResponded:
+                    pass
+                return
 
-        # Progress step
-        self.step += 1
+            self.answers.append(value)
 
-        if self.step > get_total_steps():
-            self.step = 1
+            session = active_sessions.get(self.user_id)
+            if session:
+                session["answers"] = list(self.answers)
 
-        # Continue to next question
-        self._build_buttons()
+            # Final answer: acknowledge the interaction promptly, then delete the
+            # message directly instead of relying on the later idle timer.
+            if len(self.answers) >= get_total_steps() or self.step >= get_total_steps():
+                self.completed = True
+                self.stop()
 
-        question = get_question(self.step)
-        if question:
-            content = self._build_question_message(question)
-            await interaction.response.edit_message(
-                content=content,
-                view=self
-            )
-            # Refresh self-destruct timer on activity
-            reset_cleanup_task(self.user_id, interaction.message)
+                cleanup_task = session.get("cleanup_task") if session else None
+                if cleanup_task and not cleanup_task.done():
+                    cleanup_task.cancel()
+
+                try:
+                    await interaction.response.defer()
+                except discord.InteractionResponded:
+                    pass
+
+                await safe_delete_message(interaction.message)
+
+                if active_sessions.get(self.user_id) is session:
+                    active_sessions.pop(self.user_id, None)
+                return
+
+            # Continue to next question
+            self.step += 1
+            if session:
+                session["step"] = self.step
+
+            self._build_buttons()
+            question = get_question(self.step)
+            if question:
+                content = self._build_question_message(question)
+                await interaction.response.edit_message(
+                    content=content,
+                    view=self
+                )
+                # Refresh self-destruct timer on activity
+                reset_cleanup_task(self.user_id, interaction.message)
 
     def _build_question_message(self, question: Dict) -> str:
         """Build the message text for current step."""
@@ -127,9 +202,8 @@ class SurrenderView(discord.ui.View):
         return header + q_text
 
     async def on_timeout(self):
-        """Cleanup on timeout."""
-        # Session cleanup is handled by the self-destruct task
-        pass
+        """Stop the View; message deletion is handled by cleanup_task."""
+        self.stop()
 
 
 @app_commands.command(name="sedona", description="Begin the Surrender to God process using the Sedona Method")
@@ -140,10 +214,15 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     # Delete previous session and message if they exist
     old_session = active_sessions.pop(user_id, None)
     if old_session:
-        if "cleanup_task" in old_session:
-            old_session["cleanup_task"].cancel()
-        if "message" in old_session:
-            await safe_delete_message(old_session["message"])
+        old_task = old_session.get("cleanup_task")
+        if old_task and not old_task.done():
+            old_task.cancel()
+
+        old_view = old_session.get("view")
+        if old_view:
+            old_view.stop()
+
+        await safe_delete_message(old_session.get("message"))
 
     # Start new session
     session = {
@@ -162,16 +241,15 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     first_q = get_question(1)
     content = (
         f"{f'  **{topic}**' if topic else ''}\n\n"
-        
         f"**{first_q['text']}**"
     )
 
     await interaction.response.send_message(content, view=view, ephemeral=False)
-    
+
     # Retrieve the sent message to manage deletion
     message = await interaction.original_response()
     session["message"] = message
-    
+
     # Start the self-destruct timer
     reset_cleanup_task(user_id, message)
 
