@@ -9,7 +9,7 @@ from typing import List, Dict, Optional
 QUESTIONS = [
     {
         "id": 1,
-        "text": "Can I surrender it to God?",
+        "text": "Can I surrender this to God?",
         "options": [
             {"label": "Yes", "value": "yes"},
             {"label": "No", "value": "no"},
@@ -17,7 +17,7 @@ QUESTIONS = [
     },
     {
         "id": 2,
-        "text": "Do I want to surrender it to God?",
+        "text": "Do I want to surrender this to God?",
         "options": [
             {"label": "Yes", "value": "yes"},
             {"label": "No", "value": "no"},
