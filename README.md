@@ -1,125 +1,212 @@
 # Sedona Method Surrender to God Helper Bot
 
-A simple, compassionate Discord bot that helps users walk through the powerful "Surrender to God" process using the Sedona Method.
+A simple Discord bot that guides users through a short, repeating "Surrender to God" flow inspired by the Sedona Method.
 
-## The 3 Questions
+## What the bot does
 
-The bot guides you through **exactly** these three questions:
+- Provides a `/sedona` slash command.
+- Shows one interactive Discord message with buttons.
+- Walks the user through 3 questions.
+- Loops back to question 1 after question 3, so the user can keep going.
+- Self-destructs the bot message after a short period of inactivity.
+- Deletes a user's previous active Sedona message when that same user starts a new `/sedona`.
+- Keeps a tiny cleanup state file so old messages can still be cleaned up after a bot restart.
 
-1. **Can I surrender it to God?**  
-   - Yes  
+## The questions
+
+The bot currently asks:
+
+1. **Can I surrender this to God?**
+   - Yes
    - No
 
-2. **Do I want to surrender it to God?**  
-   - Yes  
+2. **Do I want to surrender this to God?**
+   - Yes
    - No
 
-3. **When?**  
-   - Now  
-   - Later  
-   - Oh God please help
+3. **When?**
+   - Now
+   - Later
 
-## Features
+After question 3, the flow returns to question 1.
 
-- Beautiful interactive buttons for each step
-- Personalized responses based on your answers
-- Optional topic support (`/surrender my anxiety`)
-- Compassionate, faith-based encouragement
-- Private sessions (ephemeral-friendly)
-- Fully open source
+## Discord permissions
 
-## Tech
+For best reliability, give the bot these permissions in the channel/category where `/sedona` is used:
 
-- Python + discord.py
-- Fully containerized with Docker + Docker Compose
-- 100% Test-Driven Development (TDD)
-- Pure unit tests
+- View Channel
+- Send Messages
+- Use Application Commands
+- Read Message History
 
-## Setup (Docker only)
+If the bot does not have normal channel access, Discord may still allow slash-command interaction messages, but restart cleanup by `channel_id/message_id` can fail with `403 Missing Access`.
 
-1. **Clone the repo**
-   ```bash
-   git clone https://github.com/yourusername/sedona-surrender-bot.git
-   cd sedona-surrender-bot
-   ```
+## Setup
 
-2. **Add your Discord bot token**
-   ```bash
-   cp .env.example .env
-   # Edit .env and add your DISCORD_TOKEN
-   ```
+### 1. Clone the repo
 
-3. **Run the bot**
-   ```bash
-   docker compose up --build
-   ```
+```bash
+git clone https://gitlab.com/lakshaynz/surrender-bot.git
+cd surrender-bot
+```
 
-4. **Invite the bot**  
-   Use the link printed in the logs when the bot starts.
+### 2. Create `.env`
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env` and set:
+
+```env
+DISCORD_TOKEN=your_discord_bot_token_here
+```
+
+Optional logging settings:
+
+```env
+LOG_LEVEL=WARNING
+DISCORD_LOG_LEVEL=WARNING
+```
+
+Useful values:
+
+- `DEBUG` — very noisy, use only when debugging.
+- `INFO` — operational logs such as timers and cleanup attempts.
+- `WARNING` — quieter default, warnings/errors only.
+- `ERROR` — errors only.
+
+## Running
+
+Use the Makefile helpers:
+
+```bash
+make build
+make up
+make logs
+```
+
+Stop the bot:
+
+```bash
+make down
+```
+
+Run tests:
+
+```bash
+make test
+```
+
+The Makefile creates and checks the local `sessions/` directory before running Docker.
+
+## Runtime state and cleanup
+
+The bot stores a small JSON cleanup state file at:
+
+```text
+sessions/sedona_state.json
+```
+
+Inside the container this is:
+
+```text
+/app/sessions/sedona_state.json
+```
+
+This file tracks only minimal cleanup metadata:
+
+- user id
+- channel id
+- message id
+- updated timestamp
+
+The state file is capped at 100 KB. It is not a database and does not store conversations.
+
+The `sessions/` folder is gitignored.
+
+If you get a permission error for `sessions/`, run:
+
+```bash
+sudo chown -R $(id -u):$(id -g) sessions
+```
+
+Then restart:
+
+```bash
+make down
+make up
+```
+
+## Docker notes
+
+This project intentionally does **not** use Docker named volumes. You should not need to see a Sedona-specific volume in:
+
+```bash
+docker volume ls
+```
+
+The repo itself is bind-mounted into the container:
+
+```yaml
+./:/app
+```
+
+The bot is run as your host UID/GID through Docker Compose so it can write to `./sessions` without root-owned files.
 
 ## Usage
 
-In any Discord server where the bot is present:
+In Discord:
 
+```text
+/sedona
+/sedona topic: anxiety about tomorrow
 ```
-/surrender
-/surrender my worry about the future
-```
 
-The bot will walk you through the process using buttons.
+The bot posts the form and the user clicks buttons to continue. After inactivity, the message self-destructs.
 
-## Development (TDD)
+## Development
 
-All development uses Docker:
+Primary commands:
 
 ```bash
-# Run tests
+make build
+make up
+make down
+make logs
+make test
+```
+
+Manual Docker equivalents, if needed:
+
+```bash
+docker compose build
+docker compose up -d
+docker compose logs -f
+docker compose down -t1
 docker compose run --rm bot pytest -v
-
-# Or run a one-off test command
-docker compose run --rm bot python -m pytest tests/ -v
 ```
 
-### Running tests locally (optional, for AI agents)
+## Project structure
 
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-pytest -v
-```
-
-## Project Structure
-
-```
+```text
 .
 ├── bot/
 │   ├── __init__.py
-│   ├── bot.py           # Discord client + slash command + View
+│   ├── bot.py           # Discord client, slash command, cleanup timers
 │   ├── main.py          # Entry point
-│   └── surrender.py     # Pure logic + final message generator
+│   └── surrender.py     # Question definitions and pure helpers
 ├── tests/
-│   ├── __init__.py
-│   ├── test_bot.py
-│   └── test_surrender.py
+├── sessions/            # Local runtime cleanup state, gitignored
 ├── Dockerfile
 ├── docker-compose.yml
+├── Makefile
 ├── .env.example
 ├── requirements.txt
-├── AGENTS.md
-├── HUMAN_INSTRUCTIONS.md
 ├── README.md
 └── LICENSE
 ```
 
-## Environment Variables
-
-See `.env.example`.
-
 ## License
 
 MIT
-
----
-
-Made with love and surrender. 🙏
