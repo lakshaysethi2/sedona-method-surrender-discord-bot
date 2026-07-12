@@ -93,7 +93,8 @@ class SurrenderView(discord.ui.View):
         topic_str = f"  **{self.topic}**" if self.topic and self.topic.strip() else ""
 
         header = f"** . {topic_str}\n\n"
-        progress = f"Step {step} of {total}\n\n"
+        # progress = f"Step {step} of {total}\n\n"
+        progress = "" #  boss said do not show step 
         q_text = f"**{question['text']}**"
 
         return header + progress + q_text
@@ -130,7 +131,7 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
     first_q = get_question(1)
     content = (
         f"** . **{f'  **{topic}**' if topic else ''}\n\n"
-        f"Step 1 of 3\n\n"
+        
         f"**{first_q['text']}**"
     )
 
