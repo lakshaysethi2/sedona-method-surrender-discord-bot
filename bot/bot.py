@@ -22,7 +22,7 @@ from bot.surrender import (
 
 # Configuration: Self-destruct delay in seconds (e.g., 60 seconds)
 AUTO_DELETE_DELAY = 15.0
-STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", Path.home() / ".local" / "share" / "sedona" / "sedona_state.json"))
+STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "/tmp/sedona/sedona_state.json"))
 MAX_STATE_BYTES = 100 * 1024
 logger = logging.getLogger(__name__)
 
@@ -154,15 +154,16 @@ async def delete_persisted_message(client: discord.Client, user_id: int) -> bool
     try:
         channel_id = int(meta["channel_id"])
         message_id = int(meta["message_id"])
-        channel = client.get_channel(channel_id) or await client.fetch_channel(channel_id)
-        logger.info("Fetched cleanup channel user_id=%s channel_id=%s", user_id, channel_id)
-        if hasattr(channel, "get_partial_message"):
-            # Avoid fetch_message here; fetching can require Read Message History.
+        channel = client.get_channel(channel_id)
+        if channel and hasattr(channel, "get_partial_message"):
             message = channel.get_partial_message(message_id)
-            logger.info("Using partial cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
+            logger.info("Using cached partial cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
         else:
-            message = await channel.fetch_message(message_id)
-            logger.info("Fetched cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
+            # Do not fetch the channel here: fetch_channel can fail with 403 Missing Access
+            # even when deleting by channel/message route would work for the bot's own message.
+            messageable = client.get_partial_messageable(channel_id)
+            message = messageable.get_partial_message(message_id)
+            logger.info("Using uncached partial cleanup message user_id=%s channel_id=%s message_id=%s", user_id, channel_id, message_id)
         should_forget = await safe_delete_message(message, reason="persisted_cleanup")
     except (KeyError, ValueError, TypeError):
         logger.warning("Bad persisted cleanup metadata user_id=%s meta=%s", user_id, meta, exc_info=True)
