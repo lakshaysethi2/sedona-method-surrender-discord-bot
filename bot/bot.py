@@ -122,7 +122,7 @@ class SurrenderView(discord.ui.View):
     def _build_question_message(self, question: Dict) -> str:
         """Build the message text for current step."""
         topic_str = f"  **{self.topic}**" if self.topic and self.topic.strip() else ""
-        header = f"** . {topic_str} **\n\n"
+        header = f"{topic_str}\n\n"
         q_text = f"**{question['text']}**"
         return header + q_text
 
@@ -161,7 +161,7 @@ async def surrender(interaction: discord.Interaction, topic: Optional[str] = Non
 
     first_q = get_question(1)
     content = (
-        f"** . **{f'  **{topic}**' if topic else ''}\n\n"
+        f"{f'  **{topic}**' if topic else ''}\n\n"
         
         f"**{first_q['text']}**"
     )
