@@ -1,101 +1,173 @@
-# Human Instructions Log
+# Human Instructions / Requirements
 
-This file records all requirements and prompts given directly by the human to the AI agents for this project. Each entry preserves the exact human-written text verbatim for safe record-keeping.
+This file is a concise, structured summary of the human maintainer's requirements for this repository.
 
----
+It intentionally replaces the older verbose prompt log. Durable agent workflow preferences should live in `AGENTS.md`.
 
-## Entry: 2026-07-08 (Initial Setup)
-
-please help me make a discord bot, open-source git repo, called sedona method surrender to God helper bot. The bot basically helps by asking the 3 questions with options Example : Can i surrender it to God? Yes /no Do I want to surrender it to God? Yes /no When? Now / later/ Oh God please help. please make the full app, you must use docker only, and docker compose, keep it simple, I will simply add the .env values, please also make docker ignore, gitignore, please add unit tests, and make this app with TDD.,  this will be maintained by AI agents so please add a file for agents and maintain one file with exactly that human wrote as instructions in one file,  this file must be written to each time human says something to AI
-
-
-
-To capture and keep a safe record requirements and prompts given to AI by human. 
-
-
-
-Make good but commits
+Last updated: 2026-07-12
 
 ---
 
-## Notes
-- All future human messages/prompts to AI for this repo must be appended verbatim here as new entries.
-- Maintain this as the canonical human instructions record.
-- AI agents: Before making changes, review this file. Always append new human inputs to this file before committing.
+## 1. Project purpose
+
+- Build and maintain an open-source Discord bot called **Sedona Method Surrender to God Helper Bot**.
+- The bot helps users walk through a simple Surrender to God process inspired by the Sedona Method.
+- Keep the project simple, maintainable, and friendly for AI-agent assistance.
 
 ---
 
-## Entry: 2026-07-08 (Command not working)
-please help /surrender does nothing
+## 2. Core bot flow
+
+- Use the slash command:
+
+```text
+/sedona
+```
+
+- Optional topic input is allowed.
+- The bot asks exactly these questions:
+
+1. **Can I surrender this to God?**
+   - Yes
+   - No
+
+2. **Do I want to surrender this to God?**
+   - Yes
+   - No
+
+3. **When?**
+   - Now
+   - Later
+
+- After question 3, the flow loops back to question 1.
+- The loop should be endless until the message is deleted/self-destructs.
+- Do not show step numbers unless specifically requested.
 
 ---
 
-## Entry: 2026-07-08 (Add Makefile)
-pls add a make file so i can run make up , make down , make logs , make build , make test , all docker commands only , always
+## 3. Message behaviour
+
+- Use Discord buttons for answers.
+- Only the user who started a session should be able to interact with that session.
+- Do **not** send a final message, prayer, summary, affirmation, or completion text.
+- Cleanup/delete bot messages instead of leaving extra messages behind.
+- When a user starts a new `/sedona`, that user's previous active Sedona bot message should be deleted when possible.
+- Bot messages should self-destruct after the configured inactivity delay.
+- During testing, a short delay such as 15 seconds is acceptable.
 
 ---
 
-## Entry: 2026-07-08 (CommandSignatureMismatch Error)
- ✔ Container sedona-surrender-bot Recreated                                             10.6s
-ls@pop-os:~/Downloads/code/sedona$ make logs
-docker compose logs -f
-WARN[0000] /home/ls/Downloads/code/sedona/docker-compose.yml: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion 
-sedona-surrender-bot  | 2026-07-07 20:20:17 WARNING  discord.ext.commands.bot Privileged message content intent is missing, commands may not work as expected.
-sedona-surrender-bot  | 2026-07-07 20:20:17 INFO     discord.client logging in using static token
-sedona-surrender-bot  | 2026-07-07 20:20:20 INFO     discord.gateway Shard ID None has connected to Gateway (Session ID: 1b2964a59892bcc1d460a4e0799ac101).
-sedona-surrender-bot  | ✅ Sedona method helper bot#3270 is online and ready!
-sedona-surrender-bot  |    Invite URL: https://discord.com/api/oauth2/authorize?client_id=1524128363902537953&permissions=2048&scope=bot%20applications.commands
-sedona-surrender-bot  | 2026-07-07 20:21:02 ERROR    discord.app_commands.tree Ignoring exception in command 'surrender'
-sedona-surrender-bot  | Traceback (most recent call last):
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/tree.py", line 1302, in _call
-sedona-surrender-bot  |     await command._invoke_with_namespace(interaction, namespace)
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/commands.py", line 884, in _invoke_with_namespace
-sedona-surrender-bot  |     return await self._do_call(interaction, transformed_values)
-sedona-surrender-bot  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/commands.py", line 872, in _do_call
-sedona-surrender-bot  |     raise CommandSignatureMismatch(self) from None
-sedona-surrender-bot  | discord.app_commands.errors.CommandSignatureMismatch: The signature for command 'surrender' is different from the one provided by Discord. This can happen because either your code is out of date or you have not synced the commands with Discord, causing the mismatch in data. It is recommended to sync the command tree to fix this issue.
-sedona-surrender-bot  | 2026-07-07 20:21:38 ERROR    discord.app_commands.tree Ignoring exception in command 'surrender'
-sedona-surrender-bot  | Traceback (most recent call last):
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/tree.py", line 1302, in _call
-sedona-surrender-bot  |     await command._invoke_with_namespace(interaction, namespace)
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/commands.py", line 884, in _invoke_with_namespace
-sedona-surrender-bot  |     return await self._do_call(interaction, transformed_values)
-sedona-surrender-bot  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-sedona-surrender-bot  |   File "/usr/local/lib/python3.12/site-packages/discord/app_commands/commands.py", line 872, in _do_call
-sedona-surrender-bot  |     raise CommandSignatureMismatch(self) from None
-sedona-surrender-bot  | discord.app_commands.errors.CommandSignatureMismatch: The signature for command 'surrender' is different from the one provided by Discord. This can happen because either your code is out of date or you have not synced the commands with Discord, causing the mismatch in data. It is recommended to sync the command tree to fix this issue. Sedona method helper botAPP
- — 
-8:21 AM
-The application did not respond
-Only you can see this • Dismiss message pls fix
+## 4. Cleanup and persistence
+
+- Self-destructs should be reliable and not flaky.
+- Keep minimal cleanup state so the bot can attempt to delete old messages after restart.
+- State should track only required metadata such as:
+  - user id
+  - channel id
+  - message id
+  - timestamp / updated metadata
+- State file size should stay capped around 100 KB.
+- Do not add a database.
+- Use a local ignored state file/folder, currently:
+
+```text
+sessions/sedona_state.json
+```
+
+- `sessions/` should remain gitignored.
 
 ---
 
-## Entry: 2026-07-08 (Last question button interaction failed)
-when i press button on last question's answer Sedona method helper botAPP
- — 
-8:21 AM
-The application did not respond
-Only you can see this • Dismiss message i get this interaction failed
+## 5. Docker and runtime preferences
+
+- Use Docker and Docker Compose.
+- Prefer Makefile commands:
+
+```bash
+make up
+make down
+make logs
+make build
+make test
+```
+
+- The maintainer prefers Docker commands to go through the Makefile when available.
+- Do **not** use Docker named volumes for this project unless explicitly requested.
+- The maintainer does not want project-specific volumes showing in:
+
+```bash
+docker volume ls
+```
+
+- Use repo-local bind-mounted files/folders for simple persistence.
+- Avoid root-owned local state files where possible.
 
 ---
 
-## Entry: 2026-07-08 (Remove final message and delete bot messages)
-we dont want any final message please Sedona method helper botAPP
- — 
-8:35 AM
-Thank you for sharing about it's so difficult to do this..
+## 6. Logging requirements
 
-🙏 Beautiful. You are surrendering it to God right now.
+- Logging should be quiet by default.
+- Normal default:
 
-Let it go. Release it fully into His loving hands.
+```env
+LOG_LEVEL=WARNING
+DISCORD_LOG_LEVEL=WARNING
+```
 
-May you feel the peace and freedom that comes from complete surrender.
+- Use `LOG_LEVEL=INFO` only when debugging cleanup/timer issues.
+- Avoid noisy operational logs during normal use.
+- Avoid stack traces for expected fallback paths.
+- Keep enough warning/error logs to diagnose real failures.
 
-You are held. You are loved. It is done.  we dont need this , just cleanup all messages by the bot
+---
 
+## 7. Discord permissions and known limitation
 
+For reliable cleanup, especially after restart, the bot should have channel/category permissions:
 
+- View Channel
+- Send Messages
+- Use Application Commands
+- Read Message History
 
+If Discord returns `403 Missing Access`, the bot may still work through slash-command interaction responses, but restart cleanup by stored `channel_id/message_id` may not be possible without channel access.
 
+---
+
+## 8. Development requirements
+
+- Keep changes small and easy to review.
+- Avoid unnecessary dependencies or architecture changes.
+- Use tests where practical.
+- Use TDD where practical, but do not block urgent small fixes when logs clearly identify the problem.
+- Update README when setup, runtime behaviour, permissions, logging, or cleanup state changes.
+- Keep README accurate.
+
+---
+
+## 9. Agent workflow requirements
+
+- The human maintainer makes commits.
+- AI agents should not commit unless explicitly asked.
+- If the maintainer says they made a commit, treat the latest commits as good/current work.
+- When asked, pull latest before editing.
+- If local agent changes exist before pulling, stash them rather than overwriting them.
+- Stop appending every prompt verbatim to this file; keep it structured and concise.
+- Put durable AI-agent behaviour and maintainer preferences in `AGENTS.md`.
+
+---
+
+## 10. Historical issues addressed
+
+The project has previously needed fixes for:
+
+- Slash command not responding.
+- Discord `CommandSignatureMismatch`.
+- Last-question button interaction failure.
+- Removing final message output.
+- Flaky self-destruct cleanup.
+- Old messages not deleting when the same user starts a new `/sedona`.
+- Cleanup state permission issues in Docker.
+- Avoiding Docker named volumes.
+- Excessive logs during normal use.
+- README and agent guidance becoming outdated.
