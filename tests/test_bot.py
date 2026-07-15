@@ -25,9 +25,9 @@ class TestSurrenderBotCore:
 
     def test_surrender_command_is_registered(self):
         bot = SurrenderBot()
-        cmd = bot.tree.get_command("surrender")
+        cmd = bot.tree.get_command("sedona")
         assert cmd is not None
-        assert cmd.name == "surrender"
+        assert cmd.name == "sedona"
         assert len(cmd.parameters) == 1
         assert cmd.parameters[0].name == "topic"
 

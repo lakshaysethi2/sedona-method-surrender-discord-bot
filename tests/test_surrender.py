@@ -16,21 +16,22 @@ class TestGetQuestion:
     def test_returns_first_question(self):
         q = get_question(1)
         assert q is not None
-        assert q["text"] == "Can I surrender it to God?"
+        assert q["text"] == "Can I surrender this to God?"
         assert len(q["options"]) == 2
         assert q["options"][0]["label"] == "Yes"
 
     def test_returns_second_question(self):
         q = get_question(2)
         assert q is not None
-        assert q["text"] == "Do I want to surrender it to God?"
+        assert q["text"] == "Do I want to surrender this to God?"
 
     def test_returns_third_question(self):
         q = get_question(3)
         assert q is not None
         assert q["text"] == "When?"
-        assert len(q["options"]) == 3
-        assert q["options"][2]["label"] == "Oh God please help"
+        assert len(q["options"]) == 2
+        assert q["options"][0]["label"] == "Now"
+        assert q["options"][1]["label"] == "Later"
 
     def test_returns_none_for_invalid_step(self):
         assert get_question(0) is None
