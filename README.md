@@ -4,12 +4,12 @@ A simple Discord bot that guides users through a short, repeating "Surrender to 
 
 ## What the bot does
 
-- Provides a `/sedona` slash command.
+- Provides `/sedona` and `/forgive` slash commands.
 - Shows one interactive Discord message with buttons.
-- Walks the user through 3 questions.
-- Loops back to question 1 after question 3, so the user can keep going.
+- Walks the user through the questions for the chosen flow.
+- Loops back to question 1 after the last question, so the user can keep going.
 - Self-destructs the bot message after a short period of inactivity.
-- Deletes a user's previous active Sedona message when that same user starts a new `/sedona`.
+- Deletes a user's previous active bot message when that same user starts a new `/sedona` or `/forgive` (cleanup is shared between the two commands).
 - Keeps a tiny cleanup state file so old messages can still be cleaned up after a bot restart.
 
 ## The questions
@@ -29,6 +29,20 @@ The bot currently asks:
    - Later
 
 After question 3, the flow returns to question 1.
+
+## The forgiveness questions
+
+The `/forgive` command asks:
+
+1. **In the name of Jesus Christ, can I forgive this?**
+   - Yes
+   - No
+
+2. **When?**
+   - Now
+   - Later
+
+After question 2, the flow returns to question 1.
 
 ## Discord permissions
 
@@ -161,9 +175,13 @@ In Discord:
 ```text
 /sedona
 /sedona topic: anxiety about tomorrow
+/forgive
+/forgive topic: anger about the meeting
 ```
 
 The bot posts the form and the user clicks buttons to continue. After inactivity, the message self-destructs.
+
+Starting a new `/forgive` will clean up a previous `/sedona` message for the same user, and vice versa.
 
 ## Development
 
@@ -193,9 +211,12 @@ docker compose run --rm bot pytest -v
 .
 ├── bot/
 │   ├── __init__.py
-│   ├── bot.py           # Discord client, slash command, cleanup timers
+│   ├── bot.py           # Discord client, slash commands, flow orchestration
 │   ├── main.py          # Entry point
-│   └── surrender.py     # Question definitions and pure helpers
+│   ├── session.py       # Shared session state and message cleanup
+│   ├── surrender.py     # /sedona question definitions and pure helpers
+│   ├── forgive.py       # /forgive question definitions and pure helpers
+│   └── views.py         # Shared Discord UI views
 ├── tests/
 ├── sessions/            # Local runtime cleanup state, gitignored
 ├── Dockerfile
