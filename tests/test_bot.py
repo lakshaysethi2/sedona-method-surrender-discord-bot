@@ -3,10 +3,14 @@ TDD tests for Discord bot interaction layer.
 These tests use mocks and focus on logic that can be unit tested.
 """
 import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock
 import discord
-from bot.bot import SurrenderBot, SurrenderView, active_sessions
-from bot.surrender import get_question, generate_final_message
+
+from bot.bot import SurrenderBot
+from bot.forgive import get_forgive_question
+from bot.session import active_sessions
+from bot.surrender import get_question
+from bot.views import ForgiveView, SurrenderView
 
 
 class TestSurrenderBotCore:
@@ -21,30 +25,51 @@ class TestSurrenderBotCore:
 
     def test_surrender_command_is_registered(self):
         bot = SurrenderBot()
-        cmd = bot.tree.get_command("surrender")
+        cmd = bot.tree.get_command("sedona")
         assert cmd is not None
-        assert cmd.name == "surrender"
+        assert cmd.name == "sedona"
+        assert len(cmd.parameters) == 1
+        assert cmd.parameters[0].name == "topic"
+
+    def test_forgive_command_is_registered(self):
+        bot = SurrenderBot()
+        cmd = bot.tree.get_command("forgive")
+        assert cmd is not None
+        assert cmd.name == "forgive"
         assert len(cmd.parameters) == 1
         assert cmd.parameters[0].name == "topic"
 
 
-
-
-class TestSurrenderViewLogic:
-    """Test the button interaction logic via mock"""
+class TestQuestionFlowViewLogic:
+    """Test the shared button interaction logic via mock."""
 
     @pytest.mark.asyncio
-    async def test_view_initialization(self):
+    async def test_surrender_view_initialization(self):
         view = SurrenderView(user_id=123, topic="my fear", step=1)
         assert view.step == 1
         assert view.user_id == 123
         assert len(view.children) == 2  # Yes/No buttons
 
     @pytest.mark.asyncio
+    async def test_forgive_view_initialization(self):
+        view = ForgiveView(user_id=123, topic="my hurt", step=1)
+        assert view.step == 1
+        assert view.user_id == 123
+        assert len(view.children) == 2  # Yes/No buttons
+        assert view.flow_id == "forgive"
+
+    @pytest.mark.asyncio
     async def test_view_creates_buttons_for_step(self):
         view = SurrenderView(user_id=123, topic=None, step=3)
-        assert len(view.children) == 3
+        assert len(view.children) == 2
         assert any("Now" in str(b.label) for b in view.children)
+
+    @pytest.mark.asyncio
+    async def test_forgive_view_creates_buttons_for_step_two(self):
+        view = ForgiveView(user_id=123, topic=None, step=2)
+        assert len(view.children) == 2
+        assert any("Now" in str(b.label) for b in view.children)
+        assert any("Later" in str(b.label) for b in view.children)
 
     @pytest.mark.asyncio
     async def test_handle_button_click_yes(self):
@@ -63,27 +88,52 @@ class TestSurrenderViewLogic:
         interaction.response.edit_message.assert_awaited()
 
     @pytest.mark.asyncio
-    async def test_full_flow_completes_and_deletes_message(self):
+    async def test_handle_button_rejects_other_user(self):
+        view = SurrenderView(user_id=123, topic="stress", step=1)
+        interaction = AsyncMock(spec=discord.Interaction)
+        interaction.user.id = 999
+        interaction.response = AsyncMock()
+
+        await view.handle_button(interaction, "yes")
+
+        assert len(view.answers) == 0
+        interaction.response.send_message.assert_awaited()
+        interaction.response.edit_message.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_surrender_flow_loops_back_to_start(self):
         view = SurrenderView(user_id=42, topic="my job", step=1)
         interaction = AsyncMock(spec=discord.Interaction)
         interaction.user.id = 42
         interaction.response = AsyncMock()
         interaction.message = AsyncMock(spec=discord.Message)
 
-        # Simulate full journey
-        await view.handle_button(interaction, "yes")  # q1
-        await view.handle_button(interaction, "yes")  # q2
-        await view.handle_button(interaction, "now")  # q3
+        # Simulate full journey through all 3 questions
+        await view.handle_button(interaction, "yes")  # q1 -> step 2
+        await view.handle_button(interaction, "yes")  # q2 -> step 3
+        await view.handle_button(interaction, "now")  # q3 -> step 1 (loop)
 
         assert len(view.answers) == 3
-        assert view.completed is True
+        assert view.step == 1
+        assert view.completed is False
+        interaction.response.edit_message.assert_awaited()
 
-        # Should have deferred and deleted the message on the final step
-        interaction.response.defer.assert_awaited_once()
-        interaction.message.delete.assert_awaited_once()
+    @pytest.mark.asyncio
+    async def test_forgive_flow_loops_back_to_start(self):
+        view = ForgiveView(user_id=42, topic="my hurt", step=1)
+        interaction = AsyncMock(spec=discord.Interaction)
+        interaction.user.id = 42
+        interaction.response = AsyncMock()
+        interaction.message = AsyncMock(spec=discord.Message)
 
+        # Simulate journey through both forgiveness questions
+        await view.handle_button(interaction, "yes")  # q1 -> step 2
+        await view.handle_button(interaction, "now")  # q2 -> step 1 (loop)
 
-
+        assert len(view.answers) == 2
+        assert view.step == 1
+        assert view.completed is False
+        interaction.response.edit_message.assert_awaited()
 
 
 class TestSurrenderBotIntegration:
@@ -114,11 +164,7 @@ class TestSurrenderBotIntegration:
         session["view"] = view
 
         first_q = get_question(1)
-        content = (
-            f"**Surrender to God**{f' about **{topic}**' if topic else ''}\n\n"
-            f"Step 1 of 3\n\n"
-            f"**{first_q['text']}**"
-        )
+        content = view.build_message_text(first_q)
 
         await interaction.response.send_message(content, view=view)
 
@@ -127,5 +173,40 @@ class TestSurrenderBotIntegration:
         assert sess["step"] == 1
         assert sess["topic"] == "my worry"
         assert isinstance(sess.get("view"), SurrenderView)
+
+        interaction.response.send_message.assert_awaited()
+
+    @pytest.mark.asyncio
+    async def test_forgive_command_starts_session(self):
+        active_sessions.clear()
+        interaction = AsyncMock(spec=discord.Interaction)
+        interaction.user.id = 888
+        interaction.response = AsyncMock()
+
+        user_id = interaction.user.id
+        topic = "my anger"
+        if user_id in active_sessions:
+            del active_sessions[user_id]
+
+        session = {
+            "step": 1,
+            "answers": [],
+            "topic": topic,
+        }
+        active_sessions[user_id] = session
+
+        view = ForgiveView(user_id=user_id, topic=topic, step=1)
+        session["view"] = view
+
+        first_q = get_forgive_question(1)
+        content = view.build_message_text(first_q)
+
+        await interaction.response.send_message(content, view=view)
+
+        assert 888 in active_sessions
+        sess = active_sessions[888]
+        assert sess["step"] == 1
+        assert sess["topic"] == "my anger"
+        assert isinstance(sess.get("view"), ForgiveView)
 
         interaction.response.send_message.assert_awaited()

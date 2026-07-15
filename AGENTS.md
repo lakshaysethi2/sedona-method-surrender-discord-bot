@@ -82,11 +82,13 @@ This section applies only to this `surrender-bot` repository.
 
 ## Project summary
 
-This is a Discord bot using Python and `discord.py`. It provides a `/sedona` slash command that guides a user through a repeating Surrender to God flow with buttons.
+This is a Discord bot using Python and `discord.py`. It provides `/sedona` and `/forgive` slash commands that guide a user through repeating question flows with buttons.
 
 ## Current bot behaviour
 
-The bot currently uses the `/sedona` slash command.
+The bot currently uses the `/sedona` and `/forgive` slash commands.
+
+### `/sedona`
 
 It asks exactly these questions:
 
@@ -100,15 +102,27 @@ It asks exactly these questions:
    - Now
    - Later
 
-Flow requirements:
+### `/forgive`
 
-- After question 3, loop back to question 1 endlessly.
+It asks exactly these questions:
+
+1. `In the name of Jesus Christ, can I forgive this?`
+   - Yes
+   - No
+2. `When?`
+   - Now
+   - Later
+
+### Flow requirements
+
+- After the last question, loop back to question 1 endlessly.
 - Do **not** send a final message, affirmation, prayer, or summary.
 - Cleanup bot messages instead of leaving final text behind.
 - Only the user who started a session may press its buttons.
-- When the same user starts a new `/sedona`, delete that user's previous active bot message if possible.
+- When the same user starts a new `/sedona` or `/forgive`, delete that user's previous active bot message if possible (cleanup state is shared between the two commands).
 - Bot messages self-destruct after the configured inactivity delay.
 - Keep minimal cleanup state so restart cleanup can work where Discord permissions allow it.
+- Use shared code between `/sedona` and `/forgive` to avoid duplication (`bot/session.py`, `bot/views.py`).
 
 ## Runtime state
 
@@ -177,7 +191,7 @@ make test
 If Docker is unavailable in the environment, at minimum run syntax checks when possible:
 
 ```bash
-python -m py_compile bot/bot.py bot/surrender.py
+python -m py_compile bot/bot.py bot/session.py bot/views.py bot/surrender.py bot/forgive.py
 ```
 
 6. Show `git diff --stat` and summarize changed files.
@@ -198,8 +212,13 @@ make test
 - `AGENTS.md`: durable AI-agent guidance and human preferences.
 - `README.md`: user-facing setup, runtime, logging, permissions, and troubleshooting docs.
 - `bot/`: bot source code.
+  - `bot/bot.py`: Discord client, slash commands, flow orchestration.
+  - `bot/session.py`: shared session state and message cleanup.
+  - `bot/views.py`: shared Discord UI views.
+  - `bot/surrender.py`: `/sedona` question definitions.
+  - `bot/forgive.py`: `/forgive` question definitions.
 - `tests/`: pytest tests.
 - `sessions/`: local runtime cleanup state, gitignored.
 - `.env.example`: sample environment variables.
 
-Last updated: 2026-07-12
+Last updated: 2026-07-16
