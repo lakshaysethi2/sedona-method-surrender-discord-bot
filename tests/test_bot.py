@@ -66,7 +66,16 @@ class TestQuestionFlowViewLogic:
 
     @pytest.mark.asyncio
     async def test_forgive_view_creates_buttons_for_step_two(self):
+        # Step 2 of /forgive is the "do I want to forgive" question (Yes/No).
         view = ForgiveView(user_id=123, topic=None, step=2)
+        assert len(view.children) == 2
+        assert any("Yes" in str(b.label) for b in view.children)
+        assert any("No" in str(b.label) for b in view.children)
+
+    @pytest.mark.asyncio
+    async def test_forgive_view_creates_buttons_for_step_three(self):
+        # Step 3 of /forgive is "When?" (Now/Later).
+        view = ForgiveView(user_id=123, topic=None, step=3)
         assert len(view.children) == 2
         assert any("Now" in str(b.label) for b in view.children)
         assert any("Later" in str(b.label) for b in view.children)
@@ -101,6 +110,21 @@ class TestQuestionFlowViewLogic:
         interaction.response.edit_message.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_handle_button_rejects_unexpected_value(self):
+        view = SurrenderView(user_id=123, topic="stress", step=1)
+        interaction = AsyncMock(spec=discord.Interaction)
+        interaction.user.id = 123
+        interaction.response = AsyncMock()
+
+        # Step 1 of /sedona only accepts "yes"/"no"; anything else is rejected.
+        await view.handle_button(interaction, "not-a-real-option")
+
+        assert len(view.answers) == 0
+        assert view.step == 1
+        interaction.response.send_message.assert_awaited()
+        interaction.response.edit_message.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_surrender_flow_loops_back_to_start(self):
         view = SurrenderView(user_id=42, topic="my job", step=1)
         interaction = AsyncMock(spec=discord.Interaction)
@@ -115,7 +139,6 @@ class TestQuestionFlowViewLogic:
 
         assert len(view.answers) == 3
         assert view.step == 1
-        assert view.completed is False
         interaction.response.edit_message.assert_awaited()
 
     @pytest.mark.asyncio
@@ -126,13 +149,13 @@ class TestQuestionFlowViewLogic:
         interaction.response = AsyncMock()
         interaction.message = AsyncMock(spec=discord.Message)
 
-        # Simulate journey through both forgiveness questions
+        # Simulate journey through all 3 forgiveness questions
         await view.handle_button(interaction, "yes")  # q1 -> step 2
-        await view.handle_button(interaction, "now")  # q2 -> step 1 (loop)
+        await view.handle_button(interaction, "yes")  # q2 -> step 3
+        await view.handle_button(interaction, "now")  # q3 -> step 1 (loop)
 
-        assert len(view.answers) == 2
+        assert len(view.answers) == 3
         assert view.step == 1
-        assert view.completed is False
         interaction.response.edit_message.assert_awaited()
 
 
@@ -154,8 +177,6 @@ class TestSurrenderBotIntegration:
             del active_sessions[user_id]
 
         session = {
-            "step": 1,
-            "answers": [],
             "topic": topic,
         }
         active_sessions[user_id] = session
@@ -170,7 +191,6 @@ class TestSurrenderBotIntegration:
 
         assert 999 in active_sessions
         sess = active_sessions[999]
-        assert sess["step"] == 1
         assert sess["topic"] == "my worry"
         assert isinstance(sess.get("view"), SurrenderView)
 
@@ -189,8 +209,6 @@ class TestSurrenderBotIntegration:
             del active_sessions[user_id]
 
         session = {
-            "step": 1,
-            "answers": [],
             "topic": topic,
         }
         active_sessions[user_id] = session
@@ -205,7 +223,6 @@ class TestSurrenderBotIntegration:
 
         assert 888 in active_sessions
         sess = active_sessions[888]
-        assert sess["step"] == 1
         assert sess["topic"] == "my anger"
         assert isinstance(sess.get("view"), ForgiveView)
 

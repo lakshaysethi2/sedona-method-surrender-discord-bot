@@ -3,9 +3,9 @@ Core forgiveness logic for the /forgive command.
 Pure functions for TDD and testing.
 """
 
-from typing import List, Dict, Optional
+from typing import Dict, Optional
 
-# Define the 2 forgiveness questions exactly.
+# Define the 3 forgiveness questions exactly, in order.
 FORGIVE_QUESTIONS = [
     {
         "id": 1,
@@ -17,6 +17,14 @@ FORGIVE_QUESTIONS = [
     },
     {
         "id": 2,
+        "text": "In the name of Jesus Christ, do I want to forgive this?",
+        "options": [
+            {"label": "Yes", "value": "yes"},
+            {"label": "No", "value": "no"},
+        ]
+    },
+    {
+        "id": 3,
         "text": "When?",
         "options": [
             {"label": "Now", "value": "now"},
@@ -35,11 +43,3 @@ def get_forgive_question(step: int) -> Optional[Dict]:
 
 def get_forgive_total_steps() -> int:
     return len(FORGIVE_QUESTIONS)
-
-
-def validate_forgive_answers(answers: List[str]) -> bool:
-    """Simple validation helper for the 2-question forgiveness flow."""
-    if len(answers) != 2:
-        return False
-    valid_values = {"yes", "no", "now", "later"}
-    return all(a in valid_values for a in answers)

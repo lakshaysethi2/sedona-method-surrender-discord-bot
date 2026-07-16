@@ -26,14 +26,15 @@ class QuestionFlowView(discord.ui.View):
         get_question_fn: Callable[[int], Optional[Dict]],
         total_steps_fn: Callable[[], int],
     ):
-        super().__init__(timeout=AUTO_DELETE_DELAY)  # Align view timeout with auto-delete
+        super().__init__(timeout=AUTO_DELETE_DELAY)  # Align view timeout with the message auto-delete delay.
         self.user_id = user_id
         self.topic = topic
         self.step = step
         self.get_question_fn = get_question_fn
         self.total_steps_fn = total_steps_fn
+        # Each entry is one of the current question's predefined option values
+        # (see the guard in handle_button); never free-form user input.
         self.answers: list = []
-        self.completed = False
         self._build_buttons()
 
     def _build_buttons(self):
@@ -60,12 +61,36 @@ class QuestionFlowView(discord.ui.View):
         return callback
 
     async def handle_button(self, interaction: discord.Interaction, value: str):
-        """Handle a button press and progress the flow."""
+        """Handle a button press and progress the flow.
+
+        `value` is supplied by the button's callback, which is bound to that
+        button's predefined option value, so in normal operation it is always
+        one of the current question's valid option values. The guard below
+        enforces that contract as defense-in-depth (e.g. against stale or
+        otherwise unexpected interactions).
+        """
         # Guard: only original user
         if interaction.user.id != self.user_id:
             await interaction.response.send_message(
                 "This session is private to the person who started it.",
                 ephemeral=True
+            )
+            return
+
+        # Guard: the pressed value must be one of the current question's options.
+        question = self.get_question_fn(self.step)
+        valid_values = {opt["value"] for opt in question["options"]} if question else set()
+        if value not in valid_values:
+            logger.warning(
+                "Unexpected button value flow=%s user_id=%s step=%s value=%s",
+                self.flow_id,
+                self.user_id,
+                self.step,
+                value,
+            )
+            await interaction.response.send_message(
+                "That selection wasn't recognised. Please use the buttons shown.",
+                ephemeral=True,
             )
             return
 
@@ -109,11 +134,6 @@ class QuestionFlowView(discord.ui.View):
         q_text = f"**{question['text']}**"
         return header + q_text
 
-    async def on_timeout(self):
-        """Cleanup on timeout."""
-        # Session cleanup is handled by the self-destruct task
-        pass
-
 
 class SurrenderView(QuestionFlowView):
     """Interactive View for the 3-question surrender process."""
@@ -131,7 +151,7 @@ class SurrenderView(QuestionFlowView):
 
 
 class ForgiveView(QuestionFlowView):
-    """Interactive View for the 2-question forgiveness process."""
+    """Interactive View for the 3-question forgiveness process."""
 
     flow_id = "forgive"
 
