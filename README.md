@@ -38,11 +38,15 @@ The `/forgive` command asks:
    - Yes
    - No
 
-2. **When?**
+2. **In the name of Jesus Christ, do I want to forgive this?**
+   - Yes
+   - No
+
+3. **When?**
    - Now
    - Later
 
-After question 2, the flow returns to question 1.
+After question 3, the flow returns to question 1.
 
 ## Discord permissions
 

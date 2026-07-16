@@ -177,12 +177,6 @@ async def delete_persisted_message(client: discord.Client, user_id: int) -> bool
     return should_forget
 
 
-async def delete_session_message(client: discord.Client, user_id: int, message: Optional[discord.Message] = None):
-    """Delete a session message from memory and persisted metadata."""
-    await safe_delete_message(message, reason="session_cleanup")
-    await delete_persisted_message(client, user_id)
-
-
 def reset_cleanup_task(user_id: int, message: discord.Message):
     """Cancels any existing self-destruct timer and schedules a new one."""
     session = active_sessions.get(user_id)

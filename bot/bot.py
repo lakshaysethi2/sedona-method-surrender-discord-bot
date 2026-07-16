@@ -64,9 +64,8 @@ async def _start_flow_command(
         await delete_persisted_message(interaction.client, user_id)
 
     # Start new session
+    # The view is the source of truth for the current step and answers.
     session = {
-        "step": 1,
-        "answers": [],
         "topic": topic,
     }
     active_sessions[user_id] = session

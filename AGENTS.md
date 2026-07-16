@@ -109,7 +109,10 @@ It asks exactly these questions:
 1. `In the name of Jesus Christ, can I forgive this?`
    - Yes
    - No
-2. `When?`
+2. `In the name of Jesus Christ, do I want to forgive this?`
+   - Yes
+   - No
+3. `When?`
    - Now
    - Later
 
