@@ -11,11 +11,16 @@ This file has two parts:
 
 These are the maintainer's general preferences and can be copied to other projects.
 
-## Human ownership and commits
+## Commits, pushes, and merge requests
 
-- **Do not commit.** The human maintainer makes commits.
-- Agents may edit files, explain changes, and suggest commit messages, but must not run `git commit` unless explicitly asked.
-- If the user says they made commits, treat those commits as the source of truth.
+We increasingly rely on AI agents to deliver work as merge requests, so agents are allowed — and expected — to commit, push, and open PRs/MRs.
+
+- **Commit your work.** When changes are complete (or the user asks), commit to the current working branch with a clear, conventional message that summarizes the change and references related issues/PRs (e.g. `Add middle forgiveness question (issue #2)`).
+- **Push only to the branch you are already working on.** Never push to `master`/`main` or other protected branches, and do not create new unrelated branches.
+- **Open a pull/merge request** from the working branch into the default branch. Include a short description: a summary of the change, what validation you ran, and any caveats (e.g. files that could not be pushed due to token/permission limits).
+- Treat any commits the user has already made as the source of truth; rebase or avoid overwriting them rather than clobbering their work.
+- Do not force-push to shared branches unless explicitly asked.
+- Keep changes focused: avoid bundling unrelated work into one commit/PR unless the user asks.
 
 ## Git workflow
 
@@ -23,6 +28,7 @@ These are the maintainer's general preferences and can be copied to other projec
 - If the user asks to pull, fetch/pull latest first.
 - If local agent changes exist, stash them before pulling/resetting so the maintainer's work is not overwritten.
 - After changes, show `git diff --stat` and summarize changed files.
+- Commit, push to the working branch, and open a PR/MR (see "Commits, pushes, and merge requests" above).
 
 ## Change style
 
@@ -198,7 +204,7 @@ python -m py_compile bot/bot.py bot/session.py bot/views.py bot/surrender.py bot
 ```
 
 6. Show `git diff --stat` and summarize changed files.
-7. Do not commit.
+7. Commit, push to the working branch, and open a pull request (or when the user asks).
 
 ## Project commands
 
@@ -224,4 +230,4 @@ make test
 - `sessions/`: local runtime cleanup state, gitignored.
 - `.env.example`: sample environment variables.
 
-Last updated: 2026-07-16
+Last updated: 2026-07-16 (agents may now commit, push, and open merge requests)
