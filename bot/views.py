@@ -7,7 +7,7 @@ from typing import Callable, Dict, Optional
 import discord
 
 from bot.forgive import get_forgive_question, get_forgive_total_steps
-from bot.session import active_sessions, reset_cleanup_task
+from bot.session import active_sessions, AUTO_DELETE_DELAY, reset_cleanup_task
 from bot.surrender import get_question, get_total_steps
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,7 @@ class QuestionFlowView(discord.ui.View):
         get_question_fn: Callable[[int], Optional[Dict]],
         total_steps_fn: Callable[[], int],
     ):
-        super().__init__(timeout=None)  # No view timeout; lifetime is governed by the cleanup task.
+        super().__init__(timeout=AUTO_DELETE_DELAY)  # Align view timeout with the message auto-delete delay.
         self.user_id = user_id
         self.topic = topic
         self.step = step
@@ -125,7 +125,7 @@ class SurrenderView(QuestionFlowView):
 
 
 class ForgiveView(QuestionFlowView):
-    """Interactive View for the 2-question forgiveness process."""
+    """Interactive View for the 3-question forgiveness process."""
 
     flow_id = "forgive"
 

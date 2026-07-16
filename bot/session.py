@@ -19,8 +19,9 @@ AUTO_DELETE_DELAY = 60.0
 STATE_FILE = Path(os.getenv("SEDONA_STATE_FILE", "/app/sessions/sedona_state.json"))
 MAX_STATE_BYTES = 100 * 1024
 
-# Simple in-memory session store (per user)
-# { user_id: {"step": int, "answers": list, "topic": str, "view": QuestionFlowView,
+# Simple in-memory session store (per user).
+# The view is the source of truth for the current step and answers.
+# { user_id: {"topic": str, "view": QuestionFlowView,
 #             "message": Message, "message_id": int, "cleanup_task": Task} }
 active_sessions: Dict[int, Dict] = {}
 
