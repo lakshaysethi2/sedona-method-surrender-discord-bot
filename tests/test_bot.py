@@ -110,6 +110,21 @@ class TestQuestionFlowViewLogic:
         interaction.response.edit_message.assert_not_awaited()
 
     @pytest.mark.asyncio
+    async def test_handle_button_rejects_unexpected_value(self):
+        view = SurrenderView(user_id=123, topic="stress", step=1)
+        interaction = AsyncMock(spec=discord.Interaction)
+        interaction.user.id = 123
+        interaction.response = AsyncMock()
+
+        # Step 1 of /sedona only accepts "yes"/"no"; anything else is rejected.
+        await view.handle_button(interaction, "not-a-real-option")
+
+        assert len(view.answers) == 0
+        assert view.step == 1
+        interaction.response.send_message.assert_awaited()
+        interaction.response.edit_message.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_surrender_flow_loops_back_to_start(self):
         view = SurrenderView(user_id=42, topic="my job", step=1)
         interaction = AsyncMock(spec=discord.Interaction)

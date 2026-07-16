@@ -32,6 +32,8 @@ class QuestionFlowView(discord.ui.View):
         self.step = step
         self.get_question_fn = get_question_fn
         self.total_steps_fn = total_steps_fn
+        # Each entry is one of the current question's predefined option values
+        # (see the guard in handle_button); never free-form user input.
         self.answers: list = []
         self._build_buttons()
 
@@ -59,12 +61,36 @@ class QuestionFlowView(discord.ui.View):
         return callback
 
     async def handle_button(self, interaction: discord.Interaction, value: str):
-        """Handle a button press and progress the flow."""
+        """Handle a button press and progress the flow.
+
+        `value` is supplied by the button's callback, which is bound to that
+        button's predefined option value, so in normal operation it is always
+        one of the current question's valid option values. The guard below
+        enforces that contract as defense-in-depth (e.g. against stale or
+        otherwise unexpected interactions).
+        """
         # Guard: only original user
         if interaction.user.id != self.user_id:
             await interaction.response.send_message(
                 "This session is private to the person who started it.",
                 ephemeral=True
+            )
+            return
+
+        # Guard: the pressed value must be one of the current question's options.
+        question = self.get_question_fn(self.step)
+        valid_values = {opt["value"] for opt in question["options"]} if question else set()
+        if value not in valid_values:
+            logger.warning(
+                "Unexpected button value flow=%s user_id=%s step=%s value=%s",
+                self.flow_id,
+                self.user_id,
+                self.step,
+                value,
+            )
+            await interaction.response.send_message(
+                "That selection wasn't recognised. Please use the buttons shown.",
+                ephemeral=True,
             )
             return
 
