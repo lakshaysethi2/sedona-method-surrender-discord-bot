@@ -39,11 +39,9 @@ class TestSurrenderBotCore:
         assert len(cmd.parameters) == 1
         assert cmd.parameters[0].name == "topic"
 
-    def test_remindme_group_is_registered(self):
-        bot = SurrenderBot()
-        group = bot.tree.get_command("remindme")
-        assert group is not None
-        assert {cmd.name for cmd in group.commands} == {"set", "status", "stop"}
+    def test_remindme_command_is_registered(self):
+        cmd = SurrenderBot().tree.get_command("remindme")
+        assert cmd is not None and len(cmd.parameters) == 0
 
 
 class TestQuestionFlowViewLogic:
