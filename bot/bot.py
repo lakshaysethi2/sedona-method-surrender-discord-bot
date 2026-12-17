@@ -9,9 +9,20 @@ from typing import Callable, Optional
 
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from bot.forgive import get_forgive_question
+from bot.reminders import (
+    DEFAULT_EVERY_MINUTES,
+    DEFAULT_GOAL,
+    DEFAULT_HOURS,
+    format_progress,
+    get_progress,
+    record_practice,
+    send_due_reminders,
+    set_reminder,
+    stop_reminder,
+)
 from bot.session import (
     active_sessions,
     cleanup_persisted_sessions_on_start,
@@ -42,6 +53,7 @@ async def _start_flow_command(
         user_id,
         getattr(interaction, "id", None),
     )
+    record_practice(user_id)
 
     await interaction.response.send_message(starting_text, ephemeral=True, delete_after=5)
 
@@ -138,6 +150,42 @@ async def forgive(interaction: discord.Interaction, topic: Optional[str] = None)
     )
 
 
+remindme = app_commands.Group(name="remindme", description="Set and manage practice goals and DM reminders")
+
+
+@remindme.command(name="set", description="Set a /sedona + /forgive practice goal with DM reminders")
+@app_commands.describe(
+    goal="Number of /sedona + /forgive practices to complete (default 200)",
+    hours="Rolling window in hours for the goal (default 12)",
+    every_minutes="Minutes between DM reminders (default 60)",
+)
+async def remindme_set(
+    interaction: discord.Interaction,
+    goal: app_commands.Range[int, 1, 10000] = DEFAULT_GOAL,
+    hours: app_commands.Range[int, 1, 168] = DEFAULT_HOURS,
+    every_minutes: app_commands.Range[int, 1, 1440] = DEFAULT_EVERY_MINUTES,
+):
+    set_reminder(interaction.user.id, goal, hours, every_minutes)
+    progress = get_progress(interaction.user.id)
+    await interaction.response.send_message(
+        f"Reminder set: {format_progress(progress)} I will DM you every {every_minutes} minutes.",
+        ephemeral=True,
+    )
+
+
+@remindme.command(name="status", description="Show your practice goal and progress")
+async def remindme_status(interaction: discord.Interaction):
+    progress = get_progress(interaction.user.id)
+    text = f"Progress: {format_progress(progress)}" if progress else "No reminder set. Use /remindme set to start a goal and DM reminder."
+    await interaction.response.send_message(text, ephemeral=True)
+
+
+@remindme.command(name="stop", description="Stop your practice reminder and delete your goal")
+async def remindme_stop(interaction: discord.Interaction):
+    stopped = stop_reminder(interaction.user.id)
+    await interaction.response.send_message("Reminder stopped." if stopped else "No reminder is set.", ephemeral=True)
+
+
 class SurrenderBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
@@ -147,10 +195,17 @@ class SurrenderBot(commands.Bot):
         # tree is auto-created by commands.Bot
         self.tree.add_command(surrender)
         self.tree.add_command(forgive)
+        self.tree.add_command(remindme)
 
     async def setup_hook(self):
         # Register slash commands
         await self.tree.sync()
+        if not self.check_reminders.is_running():
+            self.check_reminders.start()
+
+    @tasks.loop(seconds=60)
+    async def check_reminders(self):
+        await send_due_reminders(self)
 
     async def on_ready(self):
         if not self._startup_cleanup_done:

@@ -5,6 +5,7 @@ A simple Discord bot that guides users through a short, repeating "Surrender to 
 ## What the bot does
 
 - Provides `/sedona` and `/forgive` slash commands.
+- Provides `/remindme` to set a practice goal (default 200 `/sedona` + `/forgive` in the last 12 hours) and get DM reminders with progress.
 - Shows one interactive Discord message with buttons.
 - Walks the user through the questions for the chosen flow.
 - Loops back to question 1 after the last question, so the user can keep going.
@@ -141,6 +142,8 @@ This file tracks only minimal cleanup metadata:
 
 The state file is capped at 100 KB. It is not a database and does not store conversations.
 
+Practice reminders use `sessions/reminders_state.json`, storing only user ids, practice timestamps, and goal settings (no message content), also capped at 100 KB.
+
 The `sessions/` folder is gitignored.
 
 If you get a permission error for `sessions/`, run:
@@ -181,7 +184,13 @@ In Discord:
 /sedona topic: anxiety about tomorrow
 /forgive
 /forgive topic: anger about the meeting
+/remindme set
+/remindme set goal:50 hours:6 every_minutes:30
+/remindme status
+/remindme stop
 ```
+
+`/remindme set` defaults to 200 `/sedona` + `/forgive` in the last 12 hours, with a DM reminder every 60 minutes. `/remindme status` shows progress and `/remindme stop` removes the goal and reminder.
 
 The bot posts the form and the user clicks buttons to continue. After inactivity, the message self-destructs.
 
@@ -220,6 +229,7 @@ docker compose run --rm bot pytest -v
 │   ├── session.py       # Shared session state and message cleanup
 │   ├── surrender.py     # /sedona question definitions and pure helpers
 │   ├── forgive.py       # /forgive question definitions and pure helpers
+│   ├── reminders.py     # /remindme goals, timestamps, and DM reminders
 │   └── views.py         # Shared Discord UI views
 ├── tests/
 ├── sessions/            # Local runtime cleanup state, gitignored

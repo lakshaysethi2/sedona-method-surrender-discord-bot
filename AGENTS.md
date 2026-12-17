@@ -88,7 +88,7 @@ This section applies only to this `surrender-bot` repository.
 
 ## Project summary
 
-This is a Discord bot using Python and `discord.py`. It provides `/sedona` and `/forgive` slash commands that guide a user through repeating question flows with buttons.
+This is a Discord bot using Python and `discord.py`. It provides `/sedona` and `/forgive` slash commands that guide a user through repeating question flows with buttons, plus `/remindme` to set `/sedona` + `/forgive` practice goals and send DM reminders with progress.
 
 ## Current bot behaviour
 
@@ -143,6 +143,7 @@ It asks exactly these questions:
   - message id
   - updated timestamp
 - Keep the state file capped around 100 KB.
+- Practice reminder state lives at `sessions/reminders_state.json` (user ids, timestamps, goal settings only; no message content), capped around 100 KB.
 - `sessions/` is gitignored.
 - If permissions break, advise:
 
