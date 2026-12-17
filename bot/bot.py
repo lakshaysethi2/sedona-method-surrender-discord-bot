@@ -9,9 +9,10 @@ from typing import Callable, Optional
 
 import discord
 from discord import app_commands
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from bot.forgive import get_forgive_question
+from bot.reminders import record_practice, send_due_reminders
 from bot.session import (
     active_sessions,
     cleanup_persisted_sessions_on_start,
@@ -21,7 +22,7 @@ from bot.session import (
     safe_delete_message,
 )
 from bot.surrender import get_question
-from bot.views import ForgiveView, QuestionFlowView, SurrenderView
+from bot.views import ForgiveView, QuestionFlowView, ReminderView, SurrenderView
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ async def _start_flow_command(
         user_id,
         getattr(interaction, "id", None),
     )
+    record_practice(user_id)
 
     await interaction.response.send_message(starting_text, ephemeral=True, delete_after=5)
 
@@ -138,6 +140,12 @@ async def forgive(interaction: discord.Interaction, topic: Optional[str] = None)
     )
 
 
+@app_commands.command(name="remindme", description="Set and manage practice goals and DM reminders")
+async def remindme(interaction: discord.Interaction):
+    view = ReminderView(interaction.user.id)
+    await interaction.response.send_message(view.render(), view=view, ephemeral=True)
+
+
 class SurrenderBot(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
@@ -147,10 +155,17 @@ class SurrenderBot(commands.Bot):
         # tree is auto-created by commands.Bot
         self.tree.add_command(surrender)
         self.tree.add_command(forgive)
+        self.tree.add_command(remindme)
 
     async def setup_hook(self):
         # Register slash commands
         await self.tree.sync()
+        if not self.check_reminders.is_running():
+            self.check_reminders.start()
+
+    @tasks.loop(seconds=60)
+    async def check_reminders(self):
+        await send_due_reminders(self)
 
     async def on_ready(self):
         if not self._startup_cleanup_done:

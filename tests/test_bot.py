@@ -39,6 +39,10 @@ class TestSurrenderBotCore:
         assert len(cmd.parameters) == 1
         assert cmd.parameters[0].name == "topic"
 
+    def test_remindme_command_is_registered(self):
+        cmd = SurrenderBot().tree.get_command("remindme")
+        assert cmd is not None and len(cmd.parameters) == 0
+
 
 class TestQuestionFlowViewLogic:
     """Test the shared button interaction logic via mock."""
